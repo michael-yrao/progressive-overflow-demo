@@ -1727,8 +1727,6 @@ def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
         warnings.append("technique_coverage.md not readable — coverage omitted.")
     techniques = parse_techniques(warnings)
     schedule = parse_current_week_schedule(today, urls, files)
-    if schedule is None:
-        warnings.append("no current weekly schedule file found — schedule omitted.")
     probes = parse_probes(urls, _difficulty_by_num(), files)
     if probes is None:
         warnings.append("dsa/probes/README.md Probe log not readable — probes omitted.")
