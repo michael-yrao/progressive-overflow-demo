@@ -1,7 +1,8 @@
 name: Rebuild demo
 
 # Regenerates the public demo repo (michael-yrao/progressive-overflow-demo) from the template
-# whenever the engine or curriculum changes, and pushes only if the output differs.
+# whenever the engine or curriculum changes, and daily (every date in the demo is relative to
+# the run day), and pushes only if the output differs.
 #
 # Guard: this file syncs to learner repos through .github/workflows/*.yml, where it must never
 # run, so the job only runs in the template repo (the same guard ci.yml uses).
@@ -19,6 +20,8 @@ on:
       - 'docs/foundations/**'
       - 'cse.config.example.yml'
       - 'requirements.txt'
+  schedule:
+    - cron: '23 8 * * *'
   workflow_dispatch:
 
 permissions:
