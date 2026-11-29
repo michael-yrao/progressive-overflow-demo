@@ -124,7 +124,22 @@ SCRIPT_DEFAULTS = (
             "max_sentence_words": "output_quality.readability.max_sentence_words",
         },
     ),
+    (
+        "scripts/gamify.py",
+        "DEFAULT_CONFIG",
+        {
+            "streak_freeze_max": "gamification.streak_freeze_max",
+            "streak_freeze_earn_every": "gamification.streak_freeze_earn_every",
+            "streak_milestones": "gamification.streak_milestones",
+            "trophy_milestones": "gamification.trophy_milestones",
+            "on_schedule_target": "gamification.on_schedule_target",
+        },
+    ),
 )
+
+#: Prefix on every hard finding. `land.py` counts lines containing this marker and holds the
+#: push; the prose and retired-vocabulary halves stay advisory and never print it.
+HARD_FINDING_PREFIX = "ERROR: "
 
 #: Words that mean "this line is talking about <config key>". Auto-derived from the key path
 #: where the name is already a word (ceiling, floor, provisional); listed here only where
@@ -298,7 +313,7 @@ def check_script_defaults(cfg: dict) -> list[str]:
         path = REPO / rel
         defaults = read_default_dict(path, dict_name)
         if defaults is None:
-            findings.append(f"{rel}: could not read `{dict_name}` — check skipped")
+            findings.append(f"{HARD_FINDING_PREFIX}{rel}: could not read `{dict_name}` — check skipped")
             continue
         for key, dotted in mapping.items():
             if key not in defaults:
@@ -308,7 +323,7 @@ def check_script_defaults(cfg: dict) -> list[str]:
                 continue
             if want != got:
                 findings.append(
-                    f"{rel}:{dict_name}[{key!r}] = {got!r}  but  cse.config.yml "
+                    f"{HARD_FINDING_PREFIX}{rel}:{dict_name}[{key!r}] = {got!r}  but  cse.config.yml "
                     f"{dotted} = {want!r}"
                 )
     return findings

@@ -7,6 +7,19 @@ on:
   push:
     branches: [main]
   pull_request:
+  # regenerate.yml calls it on the commit the bot pushed, which triggers no workflow of its own.
+  # This CI has no strict mode, so `strict` is accepted and unused.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to check out
+        required: true
+        type: string
+      strict:
+        description: Accepted for the caller's sake; this CI has no strict mode
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,6 +32,8 @@ jobs:
       PYTHONIOENCODING: utf-8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref }}  # empty on push and pull_request: the event's own commit
 
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:

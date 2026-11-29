@@ -40,6 +40,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       pushed: ${{ steps.publish.outputs.pushed }}
+      sha: ${{ steps.publish.outputs.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -79,3 +80,12 @@ jobs:
     if: needs.regenerate.outputs.pushed == 'true'
     uses: ./.github/workflows/notify-site.yml
     secrets: inherit
+
+  # The bot's push triggers no workflow, so check the commit it pushed.
+  verify:
+    needs: regenerate
+    if: needs.regenerate.outputs.pushed == 'true'
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.regenerate.outputs.sha }}
+      strict: true

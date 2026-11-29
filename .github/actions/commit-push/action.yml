@@ -10,6 +10,9 @@ outputs:
   pushed:
     description: "'true' when a commit was pushed, otherwise 'false'"
     value: ${{ steps.publish.outputs.pushed }}
+  sha:
+    description: "The sha of the pushed commit; empty when nothing was pushed"
+    value: ${{ steps.sha.outputs.sha }}
 
 runs:
   using: composite
@@ -49,3 +52,9 @@ runs:
 
         git pull --rebase && git push || { git pull --rebase && git push; }
         echo 'pushed=true' >> "$GITHUB_OUTPUT"
+
+    - name: Report the pushed sha
+      id: sha
+      if: ${{ steps.publish.outputs.pushed == 'true' }}
+      shell: bash
+      run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

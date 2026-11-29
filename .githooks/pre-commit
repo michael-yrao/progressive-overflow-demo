@@ -145,7 +145,7 @@ if [ -n "$GAMIFY_TRIGGER" ] || [ -n "$COVERAGE_TRIGGER" ]; then
     [ -f "dashboard/progress-summary.json" ] && git add "dashboard/progress-summary.json"
     [ -f "dashboard/schedule-history.json" ] && git add "dashboard/schedule-history.json"
   else
-    echo "WARNING: gamify.py exited $GAMIFY_RC; dashboard outputs were not staged" >&2
+    echo "ERROR: gamify.py exited $GAMIFY_RC; dashboard outputs were not staged" >&2
   fi
   if [ -f "README.md" ]; then
     README_HASH_AFTER=$(git hash-object README.md)
@@ -268,7 +268,8 @@ fi
 # "+2 days" as a rule from "+2 days" inside a dated log entry), and a heuristic that can
 # block a commit gets disabled within a week — at which point the check exists and never
 # fires, which is the failure it was written to prevent. The exact half (script defaults vs
-# config) is loud enough to act on: it prints ❌ and names both files.
+# config) is exact, so each of its findings starts `ERROR:`: the commit lands, and land.py
+# holds the push until the default or the config is fixed (root-cause plan W0.2).
 SSOT_TRIGGER=$(echo "$STAGED" | grep -E "cse\.config(\.example)?\.yml$|^scripts/.*\.py$|CLAUDE\.md$|^docs/foundations/.*\.md$")
 if [ -n "$SSOT_TRIGGER" ]; then
   if command -v py >/dev/null 2>&1; then
