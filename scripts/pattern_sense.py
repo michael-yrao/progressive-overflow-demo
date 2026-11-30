@@ -42,6 +42,7 @@ import check_phantom_scaffolds as cps
 import company_demand as cd
 import contract_schema
 import gamify
+import json_out
 import new_problem as npb
 import session_date
 
@@ -674,7 +675,7 @@ def cmd_export(args: argparse.Namespace) -> int:
     if args.stdout:
         print(rendered)
         return 0
-    OUT.write_text(rendered + "\n", encoding="utf-8")
+    json_out.write_json(OUT, payload, ensure_ascii=False, indent=2)
     print(f"wrote {OUT.relative_to(REPO)} (week {payload['week']}, {len(payload['problems'])} problems)")
     return 0
 

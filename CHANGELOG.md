@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.15.0 — 2026-11-30
+
+- The dashboard files no longer depend on the day they were generated. `progress.json` and
+  `progress-summary.json` stop writing `schedule`, `onSchedule` and `warnings`, and `streak` no
+  longer carries `current` or `freezesLeft` (its `frozenDays` lists only gaps bridged before the
+  last study day). The site derives today's board, the due counts and the live streak itself from
+  `streak.run`, `weeks`, `weekStarts` and each problem's `nextReview`, so it does not need them.
+  Warnings now print to the terminal only. Older files that still carry the fields stay valid.
+- The summary's `studyDays` and `workload` windows now count back from your newest study day, not
+  from `generatedAt`.
+- An export whose content has not changed keeps its old `generatedAt` and is not rewritten, so
+  regenerating on a later day no longer makes a date-only commit.
+- If `gamify.py` cannot read the tracker it now stops with an error (exit code 3) and writes
+  nothing, instead of writing an empty dashboard.
+
 ## v0.14.0 — 2026-11-30
 
 - The session date follows one rule everywhere: before `session_rollover_hour` local time (in

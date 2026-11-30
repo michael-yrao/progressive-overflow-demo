@@ -55,6 +55,7 @@ from pathlib import Path
 import _console
 import contract_schema
 import dashboard_indexes
+import json_out
 import links
 import session_date
 
@@ -631,7 +632,7 @@ def _run(args: argparse.Namespace) -> None:
     split = dashboard_indexes.build_showcase_split(payload)
     dashboard_indexes.exit_on_schema_errors(split)
     DASHBOARD.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(rendered + "\n", encoding="utf-8")
+    json_out.write_json(OUT, payload, ensure_ascii=False, indent=2)
     dashboard_indexes.write_files(DASHBOARD, split, prune_showcase=True)
     print(f"wrote {OUT.relative_to(REPO)} ({len(payload['entries'])} entries)")
 

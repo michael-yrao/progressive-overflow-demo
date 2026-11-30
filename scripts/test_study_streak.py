@@ -17,21 +17,24 @@ def _days(*iso: str) -> list[dt.date]:
 class StreakFactsTests(unittest.TestCase):
     def test_facts_ignore_today(self):
         cases = [
-            # (name, days, expected fields)
-            ("empty", [],
+            # (name, days, earn_every, expected fields)
+            ("empty", [], EARN_EVERY,
              {"run": 0, "longest": 0, "lastStudyDay": None, "studyDays": 0,
               "freezes": 2, "frozenDays": []}),
-            ("clean run", ["2026-09-18", "2026-09-19", "2026-09-20"],
+            ("clean run", ["2026-09-18", "2026-09-19", "2026-09-20"], EARN_EVERY,
              {"run": 3, "longest": 3, "lastStudyDay": "2026-09-20", "studyDays": 3,
               "freezes": 2, "frozenDays": []}),
-            ("bridged gap spends a freeze", ["2026-09-18", "2026-09-20"],
+            ("bridged gap spends a freeze", ["2026-09-18", "2026-09-20"], EARN_EVERY,
              {"run": 2, "freezes": 1, "frozenDays": ["2026-09-19"]}),
-            ("gap beyond the bank breaks the run", ["2026-09-10", "2026-09-14"],
+            ("gap beyond the bank breaks the run", ["2026-09-10", "2026-09-14"], EARN_EVERY,
              {"run": 1, "longest": 1, "freezes": 0, "frozenDays": []}),
+            ("a freeze is earned every earn_every study days, capped at the max",
+             ["2026-09-18", "2026-09-20", "2026-09-21", "2026-09-22"], 2,
+             {"freezes": 2, "frozenDays": ["2026-09-19"]}),
         ]
-        for name, days, expected in cases:
+        for name, days, earn_every, expected in cases:
             with self.subTest(name):
-                facts = ss.streak_facts(_days(*days), FREEZE_MAX, EARN_EVERY)
+                facts = ss.streak_facts(_days(*days), FREEZE_MAX, earn_every)
                 self.assertEqual({k: facts[k] for k in expected}, expected)
                 self.assertEqual(facts["freezeMax"], FREEZE_MAX)
 

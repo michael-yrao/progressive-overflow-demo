@@ -52,11 +52,15 @@ POPULATED_REPO = {
 }
 
 
+# A fresh adopter's checkout: an empty tracker, no roadmap, no schedules, no solutions.
+EMPTY_TRACKER = {f"{MASTERY_DIR}/dsa_progress.md": ""}
+
+
 @contextlib.contextmanager
 def _fixture_repo(files: dict[str, str] | None = None):
     """Point gamify, effort_budget and links at a temp tree holding only `files` (repo-
-    relative path -> text). No `files` is a fresh adopter's checkout: no tracker, no
-    roadmap, no schedules, no solutions."""
+    relative path -> text). No `files` is a tree with no tracker at all (an unreadable
+    tracker: build_payload raises); EMPTY_TRACKER is a fresh adopter's checkout."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         for rel, text in (files or {}).items():
@@ -90,48 +94,6 @@ def _fixture_repo(files: dict[str, str] | None = None):
 def _row(num, comfort, streak, diff="Medium", due="2026-12-01", reps=""):
     return {"num": str(num), "title": f"P{num}", "diff": diff, "comfort": comfort,
             "streak": streak, "due": due, "reps": reps}
-
-
-class StreakTests(unittest.TestCase):
-    TODAY = dt.date(2026, 9, 20)
-
-    def _days(self, *iso):
-        return [dt.date.fromisoformat(d) for d in iso]
-
-    def test_freeze_bank_replay(self):
-        cases = [
-            # (name, days, today, earn_every, expected fields)
-            ("empty", [], "2026-09-20", 7,
-             {"current": 0, "longest": 0, "freezes": 2, "freezesLeft": 2, "frozenDays": []}),
-            ("consecutive run", ["2026-09-18", "2026-09-19", "2026-09-20"], "2026-09-20", 7,
-             {"current": 3, "longest": 3, "freezes": 2, "frozenDays": []}),
-            ("1-day gap bridged spends a freeze", ["2026-09-18", "2026-09-20"], "2026-09-20", 7,
-             {"current": 2, "freezes": 1, "frozenDays": ["2026-09-19"]}),
-            ("gap bigger than the bank resets the run and empties it",
-             ["2026-09-10", "2026-09-14"], "2026-09-14", 7,
-             {"current": 1, "longest": 1, "freezes": 0, "frozenDays": []}),
-            ("earning at earn_every, capped at the max",
-             ["2026-09-18", "2026-09-20", "2026-09-21", "2026-09-22"], "2026-09-22", 2,
-             {"freezes": 2, "frozenDays": ["2026-09-19"]}),
-            ("trailing miss within the bank stays live",
-             ["2026-09-17"], "2026-09-19", 7,
-             {"current": 1, "freezes": 2, "freezesLeft": 1, "frozenDays": ["2026-09-18"]}),
-            ("trailing misses beyond the bank lapse",
-             ["2026-09-10"], "2026-09-20", 7,
-             {"current": 0, "freezes": 2, "freezesLeft": 0, "frozenDays": []}),
-        ]
-        for name, days, today, earn_every, expected in cases:
-            with self.subTest(name):
-                s = gamify.compute_streak(self._days(*days), 2, earn_every,
-                                          dt.date.fromisoformat(today))
-                self.assertEqual({k: s[k] for k in expected}, expected)
-                self.assertEqual(s["freezeMax"], 2)
-
-    def test_study_days_counts_distinct_dates(self):
-        days = self._days("2026-09-19", "2026-09-20")
-        s = gamify.compute_streak(days, 2, 7, self.TODAY)
-        self.assertEqual(s["studyDays"], 2)
-        self.assertEqual(s["lastStudyDay"], "2026-09-20")
 
 
 class WeekFactsTests(unittest.TestCase):
@@ -180,16 +142,6 @@ class PipelineTests(unittest.TestCase):
     def test_difficulty_mix(self):
         rows = [_row(1, "🟢", 1, "Easy"), _row(2, "🟢", 1, "Hard"), _row(3, "🟡", 0, "Hard")]
         self.assertEqual(gamify.difficulty_mix(rows), {"Easy": 1, "Medium": 0, "Hard": 2})
-
-    def test_on_schedule_overdue_and_due(self):
-        today = dt.date(2026, 9, 20)
-        rows = [_row(1, "🟢", 1, due="2026-09-19"),   # overdue
-                _row(2, "🟢", 1, due="2026-09-20"),   # due today
-                _row(3, "🟢", 1, due="2026-10-01")]   # future
-        os = gamify.on_schedule(rows, today)
-        self.assertEqual(os["overdue"], 1)
-        self.assertEqual(os["dueToday"], 1)
-        self.assertEqual(os["totalActive"], 3)
 
 
 class TimelineTests(unittest.TestCase):
@@ -949,8 +901,17 @@ class ParseWaitingRoomTests(unittest.TestCase):
         self.assertEqual(gamify.parse_waiting_room("# Nothing here\n\nplain text\n"), {})
 
 
+def _parse_week_for(day, urls, files=None):
+    """The week file holding `day`, parsed with `_parse_week` (the body every schedule
+    week is emitted with)."""
+    path = eb.find_schedule(day)
+    week_start = dt.date(int(path.name[:4]), int(path.name[4:6]), int(path.name[6:8]))
+    return gamify._parse_week(path, week_start, gamify._difficulty_by_num(),
+                              gamify._streak_by_num(), urls, files)
+
+
 class ParseCurrentWeekScheduleTests(unittest.TestCase):
-    """parse_current_week_schedule() against a small fixture week (not the live repo file)
+    """_parse_week() against a small fixture week (not the live repo file)
     — pins the Today's-board slice: a plain row, a struck/done row (glyph swap-out and
     title cleanup on a `~~[...]~~` cell), a bare-number 🆕 row (lcNumber via the fallback,
     url via the row's own [LC] link, kind "new"), a row whose own [LC] link wins over a
@@ -1067,7 +1028,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         self._tmpdir.cleanup()
 
     def test_all_seven_days_emitted_with_correct_dates(self):
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS)
         self.assertIsNotNone(result)
         self.assertEqual(result["weekOf"], "2026-09-21")
         self.assertEqual(len(result["days"]), 7)
@@ -1075,7 +1036,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         self.assertEqual(result["days"][6]["date"], "2026-09-27")
 
     def test_monday_items_and_done_row_parsed(self):
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS)
         mon = result["days"][0]
         self.assertEqual(mon["weekday"], "Monday")
         self.assertEqual(mon["units"], 6.8)
@@ -1126,7 +1087,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         # nothing — but _schedule_item_lc_number's bare-digits fallback still recovers 39
         # from the tag-stripped title, and _schedule_item_url reads its url straight off
         # the row's own [LC] link (39 has no TRACKER_FIXTURE/URLS entry at all).
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS)
         tue = result["days"][1]
         self.assertEqual(len(tue["items"]), 1)
         self.assertEqual(tue["items"][0], {"lcNumber": 39, "title": "Combination Sum",
@@ -1142,7 +1103,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
     def test_row_own_link_url_wins_over_tracker_join(self):
         # 77's URLS entry is deliberately a different (stale) url — the row's own [LC]
         # link must win, per _schedule_item_url's precedence.
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS)
         thu = result["days"][3]
         self.assertEqual(len(thu["items"]), 3)
         self.assertEqual(thu["items"][0], {"lcNumber": 77, "title": "Word Break",
@@ -1160,7 +1121,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         # `[`/`**digit` for eb.SCHED_NUM, and the tag-stripped title starts with a letter,
         # not a digit, so the bare-number fallback also comes up empty — lcNumber and url
         # are both honestly null, same as a concept primer with no attached LC problem.
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS)
         thu = result["days"][3]
         self.assertEqual(thu["items"][1], {
             "lcNumber": None, "title": "Two Pointers primer — before the phase opens Oct 5",
@@ -1178,7 +1139,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         # reach "🆕", yielding tags: [] and kind: "rep". done stays keyed off the raw "~~"
         # check either way, so pinning it True here also confirms the emphasis strip in
         # _leading_tags didn't leak into (or otherwise disturb) done detection.
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS)
         thu = result["days"][3]
         self.assertEqual(thu["items"][2], {
             "lcNumber": 39, "title": "Combination Sum",
@@ -1195,7 +1156,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         # All three Sunday rows are 🎯-tagged AND carry Technique "Complexity" — kind must
         # come out "complexity" (the more specific fact), not "probe", and tags still
         # records the 🎯 glyph regardless of which kind it resolved to.
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS)
         sun = result["days"][6]
         self.assertEqual(len(sun["items"]), 3)
         for item in sun["items"]:
@@ -1210,7 +1171,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         # 200's row carries only its own [NC] link, but 200 HAS a tracker entry — the
         # tracker join (precedence 2) must win over that row's own NC link
         # (precedence 3): an NC url must never outrank a real LC one.
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS)
         fri = result["days"][4]
         self.assertEqual(len(fri["items"]), 1)
         self.assertEqual(fri["items"][0], {
@@ -1227,7 +1188,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
     def test_nc_only_row_with_no_tracker_entry_uses_nc_as_last_resort(self):
         # 269's row also carries only its own [NC] link, and 269 has NO tracker entry —
         # nothing outranks the NC link here, so it is used rather than leaving url null.
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS)
         sat = result["days"][5]
         self.assertEqual(len(sat["items"]), 1)
         self.assertEqual(sat["items"][0], {
@@ -1242,7 +1203,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
             "endComfort": None, "endNote": None, "nextReview": None})
 
     def test_day_with_no_block_has_no_items(self):
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS)
         wed = result["days"][2]
         self.assertEqual(wed["items"], [])
 
@@ -1260,7 +1221,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         )
         (Path(self._tmpdir.name) / "20261005_schedule.md").write_text(
             pinned_fixture, encoding="utf-8")
-        result = gamify.parse_current_week_schedule(dt.date(2026, 10, 5), self.URLS)
+        result = _parse_week_for(dt.date(2026, 10, 5), self.URLS)
         wed = result["days"][2]
         self.assertEqual(wed["units"], 3.8)
         self.assertEqual(wed["label"], "pinned label")
@@ -1285,7 +1246,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         )
         sched_dir = Path(self._tmpdir.name)
         (sched_dir / "20260928_schedule.md").write_text(deferred_fixture, encoding="utf-8")
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 28), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 28), self.URLS)
         mon, thu = result["days"][0], result["days"][3]
         self.assertEqual(mon["items"][0]["deferredTo"], "2026-10-01")
         self.assertIsNone(thu["items"][0]["deferredTo"])
@@ -1304,7 +1265,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         )
         (Path(self._tmpdir.name) / "20260928_schedule.md").write_text(
             left_fixture, encoding="utf-8")
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 28), self.URLS)
+        result = _parse_week_for(dt.date(2026, 9, 28), self.URLS)
         item = result["days"][3]["items"][0]
         self.assertEqual(item["deferredTo"], "2026-09-28")
         self.assertEqual(item["title"], "Happy Number")
@@ -1329,7 +1290,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
                 )
                 (Path(self._tmpdir.name) / "20260928_schedule.md").write_text(
                     fixture, encoding="utf-8")
-                result = gamify.parse_current_week_schedule(dt.date(2026, 9, 28), self.URLS)
+                result = _parse_week_for(dt.date(2026, 9, 28), self.URLS)
                 self.assertIs(result["days"][3]["items"][0]["pulledIn"], expected)
 
     def test_mock_rows_tags_kind_and_lcnumber_before_and_after_the_session(self):
@@ -1350,7 +1311,7 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
         )
         sched_dir = Path(self._tmpdir.name)
         (sched_dir / "20261004_schedule.md").write_text(mock_fixture, encoding="utf-8")
-        result = gamify.parse_current_week_schedule(dt.date(2026, 10, 4), self.URLS)
+        result = _parse_week_for(dt.date(2026, 10, 4), self.URLS)
         before, after = result["days"][0]["items"][0], result["days"][1]["items"][0]
         cases = [(before, ["mock"], "mock", None, False),
                  (after, ["mock"], "mock", 131, True)]
@@ -1361,17 +1322,13 @@ class ParseCurrentWeekScheduleTests(unittest.TestCase):
                 self.assertEqual(item["lcNumber"], lc_number)
                 self.assertEqual(item["done"], done)
 
-    def test_no_current_schedule_file_is_none(self):
-        result = gamify.parse_current_week_schedule(dt.date(2030, 1, 1), self.URLS)
-        self.assertIsNone(result)
-
     def test_items_carry_solution_file_from_the_files_map(self):
         # `files` (links.solution_files()) joins each item's own solution path by lcNumber;
         # a number with no file — and a row with no number at all (the 🔤 primer) — is an
         # honest null, never a guessed path.
         files = {22: [gamify.REPO / "dsa/leetcode/backtracking/22_generate_parentheses.py"],
                  100: [gamify.REPO / "dsa/leetcode/trees/100_same_tree.py"]}
-        result = gamify.parse_current_week_schedule(dt.date(2026, 9, 21), self.URLS, files)
+        result = _parse_week_for(dt.date(2026, 9, 21), self.URLS, files)
         plain, done, untracked = result["days"][0]["items"]
         self.assertEqual(plain["file"], "dsa/leetcode/backtracking/22_generate_parentheses.py")
         self.assertEqual(done["file"], "dsa/leetcode/trees/100_same_tree.py")
@@ -2308,14 +2265,15 @@ class ParseProbesTests(unittest.TestCase):
         # Runs the real build_payload() over a fixture repo whose only file is the empty
         # Probe log, so this exercises the actual warnings-list wiring in
         # main()/build_payload, not just parse_probes().
-        with _fixture_repo({PROBES_FILE: self.EMPTY_TABLE_FIXTURE}):
+        with _fixture_repo({**EMPTY_TRACKER, PROBES_FILE: self.EMPTY_TABLE_FIXTURE}):
             _payload, warnings = gamify.build_payload(dt.date(2026, 9, 20))
         self.assertFalse(any("Probe log" in w for w in warnings))
 
     def test_missing_probe_section_still_warns_from_build_payload(self):
         # The genuinely-wrong case (section header missing entirely) must still warn —
         # confirms the fix didn't silence a real problem along with the false-positive one.
-        with _fixture_repo({PROBES_FILE: "# Nothing here\n\nJust prose, no Probe log heading at all.\n"}):
+        with _fixture_repo({**EMPTY_TRACKER,
+                            PROBES_FILE: "# Nothing here\n\nJust prose, no Probe log heading at all.\n"}):
             _payload, warnings = gamify.build_payload(dt.date(2026, 9, 20))
         self.assertTrue(any("Probe log" in w for w in warnings))
 
@@ -2330,11 +2288,10 @@ class SummaryOfTests(unittest.TestCase):
                          "clean": {"s0": 0, "s1": 0, "s2plus": 0, "total": 0},
                          "graduated": 1, "retired": 1},
             "difficulty": {"Easy": 0, "Medium": 1, "Hard": 0},
-            "streak": {"current": 3, "longest": 5, "lastStudyDay": "2026-09-20",
-                       "studyDays": 10, "freezes": 2, "freezesLeft": 2,
+            "streak": {"run": 3, "longest": 5, "lastStudyDay": "2026-09-20",
+                       "studyDays": 10, "freezes": 2,
                        "freezeMax": 2, "frozenDays": []},
             "coverage": {"total": 56, "started": 40, "noGreen": 2, "thin": 3, "variantGaps": 1},
-            "onSchedule": {"totalActive": 10, "dueToday": 1, "overdue": 2},
             "trophyCase": {
                 "graduated": [{"lcNumber": 206, "title": "Reverse Linked List",
                                "difficulty": "Easy", "url": "https://x", "comfort": "🎓",
@@ -2357,17 +2314,10 @@ class SummaryOfTests(unittest.TestCase):
                  "planned": []},
             ],
             # One date far outside the summary's rolling window (well over
-            # SUMMARY_STUDY_DAYS_WINDOW days before generatedAt) plus two recent ones —
+            # SUMMARY_STUDY_DAYS_WINDOW days before the newest study day) plus two recent ones —
             # exercises the cap in summary_of() without touching the lifetime count, which
             # comes from streak.studyDays (10 above), never from len(this list).
             "studyDays": ["2025-01-01", "2026-09-19", "2026-09-20"],
-            "schedule": {"weekOf": "2026-09-21", "days": [
-                {"date": "2026-09-21", "weekday": "Monday", "label": "Test day", "units": 6.8,
-                 "items": [{"lcNumber": 22, "title": "Generate Parentheses",
-                           "technique": "Backtracking", "startComfort": "🔴",
-                           "startNote": None,
-                           "difficulty": "Medium", "done": False}]},
-            ]},
             # Mirrors studyDays just above: one date far outside the summary's rolling
             # window plus two recent ones, so the cap can be pinned the same way.
             "workload": [
@@ -2391,11 +2341,11 @@ class SummaryOfTests(unittest.TestCase):
     def test_keeps_core_aggregates(self):
         summary = gamify.summary_of(self._payload())
         for key in ("streak", "pipeline", "badges", "coverage", "totals",
-                    "onSchedule", "difficulty", "schemaVersion", "generatedAt",
-                    "techniques", "studyDays", "schedule", "workload", "effortCeiling",
+                    "difficulty", "schemaVersion", "generatedAt",
+                    "techniques", "studyDays", "workload", "effortCeiling",
                     "effortFloor", "probes"):
             self.assertIn(key, summary)
-        self.assertEqual(summary["streak"]["current"], 3)
+        self.assertEqual(summary["streak"]["run"], 3)
         self.assertEqual(summary["badges"][0]["id"], "first-graduate")
 
     def test_techniques_pass_through_unchanged_incl_tier_started_and_min_problems(self):
@@ -2425,25 +2375,14 @@ class SummaryOfTests(unittest.TestCase):
         summary = gamify.summary_of(payload)
         self.assertIsNone(summary["probes"])
 
-    def test_schedule_passes_through_unchanged_and_no_problems_leak(self):
-        summary = gamify.summary_of(self._payload())
-        self.assertEqual(summary["schedule"], self._payload()["schedule"])
-        self.assertNotIn("problems", summary)
-
     def test_effort_ceiling_and_floor_pass_through(self):
         summary = gamify.summary_of(self._payload())
         self.assertEqual(summary["effortCeiling"], 8.0)
         self.assertEqual(summary["effortFloor"], 3.0)
 
-    def test_schedule_none_when_no_current_week_file(self):
-        payload = self._payload()
-        payload["schedule"] = None
-        summary = gamify.summary_of(payload)
-        self.assertIsNone(summary["schedule"])
-
     def test_study_days_capped_to_the_rolling_window(self):
-        # 2025-01-01 is far more than SUMMARY_STUDY_DAYS_WINDOW days before generatedAt
-        # (2026-09-20) and must be dropped; the two recent dates stay.
+        # 2025-01-01 is far more than SUMMARY_STUDY_DAYS_WINDOW days before the newest
+        # study day (2026-09-20) and must be dropped; the two recent dates stay.
         summary = gamify.summary_of(self._payload())
         self.assertEqual(summary["studyDays"], ["2026-09-19", "2026-09-20"])
 
@@ -2480,8 +2419,7 @@ class PayloadTests(unittest.TestCase):
     """build_payload() over fixture repos (never the checkout's own files): one table row
     per repo state. Both rows must yield a schema-valid payload and an empty schedule
     history; the fresh-adopter row additionally pins that a missing roadmap, tracker,
-    coverage report and schedule history degrade to empty arrays / a null schedule rather
-    than raising, and the populated row pins that techniques.yml's authored `builds_on`
+    coverage report and schedule history degrade to empty arrays rather than raising, and the populated row pins that techniques.yml's authored `builds_on`
     and the tracker's graduations actually reach the payload."""
 
     TODAY = dt.date(2026, 9, 20)
@@ -2490,7 +2428,7 @@ class PayloadTests(unittest.TestCase):
 
     CASES = [
         ("fresh adopter: no roadmap, tracker, coverage or schedules",
-         {}, 0, {}, {}),
+         EMPTY_TRACKER, 0, {}, {}),
         ("populated: builds_on and graduations reach the payload",
          POPULATED_REPO, 1, {"Base": [], "Derived": ["Base"]}, {"Base": 1, "Derived": 0}),
     ]
@@ -2506,13 +2444,52 @@ class PayloadTests(unittest.TestCase):
                 self.assertEqual(payload["generatedAt"], "2026-09-20")  # the injected today
                 self.assertEqual(len(payload["problems"]), problem_count)
                 self.assertEqual(payload["workload"], [])
-                self.assertIsNone(payload["schedule"])
                 self.assertEqual(history["weeks"], [])
                 self.assertEqual({t["name"]: t["buildsOn"] for t in payload["techniques"]},
                                  builds_on)
                 self.assertEqual({t["name"]: t["graduatedCount"] for t in payload["techniques"]},
                                  graduated)
                 self.assertEqual(contract_schema.validate(payload, gamify.SCHEMA), [])
+
+
+def _without_stamp(payload: dict) -> dict:
+    return {k: v for k, v in payload.items() if k != "generatedAt"}
+
+
+class PayloadPurityTests(unittest.TestCase):
+    """The three exports are a function of the repo: moving `today` changes only the stamp."""
+
+    DATE_PAIRS = [
+        ("a Sunday and the following Monday", dt.date(2026, 9, 20), dt.date(2026, 9, 21)),
+        ("a year apart", dt.date(2026, 9, 20), dt.date(2027, 9, 20)),
+    ]
+
+    def test_payload_summary_and_history_ignore_today(self):
+        for name, first, second in self.DATE_PAIRS:
+            with self.subTest(name), _fixture_repo(POPULATED_REPO):
+                payload_a, _ = gamify.build_payload(first)
+                payload_b, _ = gamify.build_payload(second)
+                self.assertEqual(_without_stamp(payload_a), _without_stamp(payload_b))
+                self.assertEqual(_without_stamp(gamify.summary_of(payload_a)),
+                                 _without_stamp(gamify.summary_of(payload_b)))
+                self.assertEqual(_without_stamp(gamify.build_schedule_history(first)),
+                                 _without_stamp(gamify.build_schedule_history(second)))
+
+
+class UnreadableTrackerTests(unittest.TestCase):
+    def test_exits_3_and_writes_nothing(self):
+        with _fixture_repo() as root, \
+             mock.patch.object(gamify, "OUT", root / "out/progress.json"), \
+             mock.patch.object(gamify, "OUT_SUMMARY", root / "out/progress-summary.json"), \
+             mock.patch.object(gamify, "OUT_HISTORY", root / "out/schedule-history.json"), \
+             mock.patch.object(gamify, "DASHBOARD", root / "out"), \
+             mock.patch.object(sys, "argv", ["gamify.py", "--date", "2026-09-20"]), \
+             contextlib.redirect_stderr(io.StringIO()) as err:
+            with self.assertRaises(SystemExit) as raised:
+                gamify.main()
+            self.assertEqual(raised.exception.code, 3)
+            self.assertIn("could not read the tracker", err.getvalue())
+            self.assertFalse((root / "out").exists())
 
 
 class MainStdoutCleanTests(unittest.TestCase):
@@ -2527,7 +2504,7 @@ class MainStdoutCleanTests(unittest.TestCase):
 
     def _run_main(self, argv):
         out, err = io.StringIO(), io.StringIO()
-        with _fixture_repo(), \
+        with _fixture_repo(EMPTY_TRACKER), \
              mock.patch.object(sys, "argv", argv), \
              mock.patch.object(gamify.session_date, "resolve_datetime",
                                self._announcing_resolve_datetime), \
@@ -2559,7 +2536,7 @@ class MainDateFlagTests(unittest.TestCase):
             return dt.datetime(2026, 9, 20)
 
         out, err = io.StringIO(), io.StringIO()
-        with _fixture_repo(), \
+        with _fixture_repo(EMPTY_TRACKER), \
              mock.patch.object(sys, "argv", argv), \
              mock.patch.object(gamify.session_date, "resolve_datetime", fake_resolve), \
              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):

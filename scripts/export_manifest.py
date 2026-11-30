@@ -32,6 +32,7 @@ from pathlib import Path
 import _console
 import contract_schema
 import dashboard_indexes
+import json_out
 import session_date
 
 REPO = Path(__file__).resolve().parent.parent
@@ -190,7 +191,7 @@ def main() -> None:
         return
     contract_schema.exit_on_errors("dashboard/manifest.json violates its schema:",
                                    schema_errors(manifest))
-    target.write_text(render(manifest), encoding="utf-8")
+    json_out.write_json(target, manifest, ensure_ascii=False, separators=(",", ":"))
     print(f"wrote {target.relative_to(REPO)} ({len(manifest['files'])} files)")
 
 

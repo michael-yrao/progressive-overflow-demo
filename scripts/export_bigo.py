@@ -56,6 +56,7 @@ import _console
 import contract_schema
 import effort_budget as eb
 import export_showcase as es
+import json_out
 import links
 import session_date
 
@@ -613,7 +614,7 @@ def _run(args: argparse.Namespace) -> None:
 
     contract_schema.check(payload, SCHEMA)
     DASHBOARD.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(rendered + "\n", encoding="utf-8")
+    json_out.write_json(OUT, payload, ensure_ascii=False, indent=2)
     print(f"wrote {OUT.relative_to(REPO)} ({len(payload['entries'])} entries)")
 
 

@@ -55,6 +55,7 @@ from typing import Iterator
 
 import _console
 import contract_schema
+import json_out
 
 # effort_budget already solves tracker parsing and schedule discovery; reuse it rather
 # than re-deriving the same regexes (DRY, and it keeps the two in lockstep).
@@ -116,6 +117,8 @@ SUMMARY_STUDY_DAYS_WINDOW = 183
 SUMMARY_RECENT_WEEKS = 2
 
 # The week and config facts the summary copies through whole when the payload has them.
+# Exit status when the tracker cannot be read: nothing is written, the error goes to stderr.
+EXIT_TRACKER_UNREADABLE = 3
 SUMMARY_PASSTHROUGH_KEYS = ("weekStarts", "weeks", "sessionRolloverHour", "onScheduleTarget")
 
 # The comfort ladder as an ordinal, so a timeline can be plotted as a step chart.
@@ -739,11 +742,10 @@ def _credit_pulled_earlier(days: list[dict]) -> list[dict]:
 def _parse_week(path: Path, week_start: dt.date, difficulty_by_num: dict[int, str],
                 streak_by_num: dict[int, tuple[int, str]], urls: dict[int, str],
                 files: dict[int, list[Path]] | None) -> dict:
-    """One week's `## Daily Schedule` table -> {weekOf, days:[...]} — the per-week body
-    shared by `parse_current_week_schedule` (one week, resolved from `today`) and
-    `parse_schedule_history` (every week). Emits ALL 7 days regardless of which ones
-    actually have items — see parse_current_week_schedule's own docstring for why the
-    board never bakes in a server-side "today"."""
+    """One week's `## Daily Schedule` table -> {weekOf, days:[...]}, the per-week body
+    `parse_schedule_history` emits for every week. Emits ALL 7 days regardless of which
+    ones actually have items: the export never bakes in a "today", the reader picks its
+    own day by comparing its local date against each day's `date`."""
     days: list[dict] = []
     for offset in range(7):
         day_date = week_start + dt.timedelta(days=offset)
@@ -769,8 +771,7 @@ def _difficulty_by_num() -> dict[int, str]:
     """num -> Easy/Medium/Hard, joined from the tracker (a schedule file itself has no
     difficulty column). A number with several tracker rows (method variants) just takes
     the last one parse_rows() yields — difficulty is intrinsic to the LC problem, not the
-    method, so they should always agree in practice. Shared by parse_current_week_schedule
-    and parse_schedule_history so a tracker read never disagrees between the two."""
+    method, so they should always agree in practice."""
     try:
         return {int(r["num"]): r["diff"] for r in eb.parse_rows()}
     except OSError:
@@ -797,33 +798,10 @@ def _streak_by_num() -> dict[int, tuple[int, str]]:
     return latest
 
 
-def parse_current_week_schedule(today: dt.date, urls: dict[int, str],
-                                files: dict[int, list[Path]] | None = None) -> dict | None:
-    """The CURRENT week's `## Daily Schedule` table -> {weekOf, days:[...]} — the compact
-    slice behind the dashboard's Today's-board drill.
-
-    Emits ALL 7 days; it never bakes a server-side "today" into the payload, because the
-    summary is generated on commit but can be VIEWED days later — the client picks its
-    own day by comparing its local date against each day's `date`. Fail-soft: no current
-    schedule file -> None (the caller adds a warning). `urls` (from problem_urls()) and
-    `files` (from links.solution_files()) are threaded through to each item — see
-    _parse_schedule_day_full.
-    """
-    path = eb.find_schedule(today)
-    if path is None:
-        return None
-    try:
-        week_start = dt.date(int(path.name[:4]), int(path.name[4:6]), int(path.name[6:8]))
-    except (ValueError, IndexError):
-        return None
-    return _parse_week(path, week_start, _difficulty_by_num(), _streak_by_num(), urls, files)
-
-
 def parse_schedule_history(urls: dict[int, str],
                            files: dict[int, list[Path]] | None = None) -> list[dict]:
     """Every week from `_schedule_weeks()` whose days hold at least one item -> a list of
-    {weekOf, days:[...]} (the same per-week shape `parse_current_week_schedule` emits),
-    sorted by `weekOf` ascending — the data behind the dashboard's past-week navigation.
+    {weekOf, days:[...]}, sorted by `weekOf` ascending — the data behind the dashboard's past-week navigation.
 
     A week whose Daily Schedule table parses empty (an older Morning/Evening Warmup +
     Slot layout `_parse_schedule_day_full` cannot read) is skipped rather than emitted as
@@ -858,23 +836,6 @@ def study_days(rows: list[dict]) -> list[dt.date]:
             except ValueError:
                 continue
     return sorted(seen)
-
-
-def compute_streak(days: list[dt.date], freeze_max: int, earn_every: int,
-                   today: dt.date) -> dict:
-    """Current + longest study-day streak, with a spendable streak-freeze bank.
-
-    The rule lives in study_streak.py: `streak_facts` (true whatever today is) then
-    `streak_on` (spends the trailing misses). This merges them into the contract's
-    `streak` object, plus `run`, the run length ending at the last study day.
-    """
-    facts = study_streak.streak_facts(days, freeze_max, earn_every)
-    now = study_streak.streak_on(facts, today)
-    return {"current": now["current"], "longest": facts["longest"],
-            "lastStudyDay": facts["lastStudyDay"], "studyDays": facts["studyDays"],
-            "freezes": facts["freezes"], "freezesLeft": now["freezesLeft"],
-            "freezeMax": facts["freezeMax"], "frozenDays": now["frozenDays"],
-            "run": facts["run"]}
 
 
 # ── coverage header ─────────────────────────────────────────────────────────────────
@@ -1597,20 +1558,6 @@ def difficulty_mix(rows: list[dict]) -> dict:
     return mix
 
 
-def on_schedule(rows: list[dict], today: dt.date) -> dict:
-    overdue = due = 0
-    for r in rows:
-        try:
-            nxt = dt.date.fromisoformat(r["due"])
-        except ValueError:
-            continue
-        if nxt < today:
-            overdue += 1
-        elif nxt == today:
-            due += 1
-    return {"totalActive": len(rows), "dueToday": due, "overdue": overdue}
-
-
 def _had_turnaround(problems: list[dict]) -> bool:
     """Any problem whose timeline went 🔴 ... then later 🟢/🎓 — an earned comeback."""
     for p in problems:
@@ -1693,7 +1640,9 @@ def week_facts(history_weeks: list[dict]) -> dict:
 
 
 def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
-    """Return (payload, warnings). Never raises for a missing/partial input."""
+    """Return (payload, warnings). `today` only stamps `generatedAt`: every other field is
+    a function of the repo. A missing/partial optional input becomes a warning (stderr,
+    never in the payload); an unreadable tracker raises OSError."""
     today = today or dt.date.today()
     warnings: list[str] = []
     cfg, fell_back = load_config()
@@ -1701,11 +1650,7 @@ def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
         warnings.append("cse.config.yml had no `gamification:` block (or PyYAML is "
                         "missing) — used DEFAULT_CONFIG thresholds.")
 
-    try:
-        rows = eb.parse_rows()
-    except OSError as exc:
-        warnings.append(f"could not read the tracker ({exc}); emitting an empty payload.")
-        rows = []
+    rows = eb.parse_rows()
 
     retired = parse_retired()
     cats = category_map()
@@ -1716,7 +1661,6 @@ def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
     if coverage is None:
         warnings.append("technique_coverage.md not readable — coverage omitted.")
     techniques = parse_techniques(warnings)
-    schedule = parse_current_week_schedule(today, urls, files)
     probes = parse_probes(urls, _difficulty_by_num(), files)
     if probes is None:
         warnings.append("dsa/probes/README.md Probe log not readable — probes omitted.")
@@ -1764,15 +1708,13 @@ def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
         },
         "pipeline": pipeline(rows, retired),
         "difficulty": difficulty_mix(rows),
-        "streak": compute_streak(days, int(cfg["streak_freeze_max"]),
-                                 int(cfg["streak_freeze_earn_every"]), today),
+        "streak": study_streak.streak_facts(days, int(cfg["streak_freeze_max"]),
+                                            int(cfg["streak_freeze_earn_every"])),
         "coverage": coverage,
-        "onSchedule": on_schedule(rows, today),
         "trophyCase": {"graduated": [p for p in problems if p["comfort"] == "🎓"],
                        "retired": retired},
         "techniques": techniques,
         "studyDays": [d.isoformat() for d in days],
-        "schedule": schedule,
         "workload": build_workload(rows, effort_cfg),
         "effortCeiling": float(effort_cfg["ceiling"]),
         "effortFloor": float(effort_cfg["floor_min"]),
@@ -1783,9 +1725,20 @@ def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
     }
     stats["badges"] = compute_badges(stats, problems, cfg)
     stats["problems"] = problems
-    if warnings:
-        stats["warnings"] = warnings
     return stats, warnings
+
+
+def _window_cutoff(payload: dict) -> str:
+    """ISO date the summary's rolling windows start at: SUMMARY_STUDY_DAYS_WINDOW days
+    before the newest study day, or before the newest workload day when nothing has been
+    studied. No dated fact at all -> "" (nothing to cut, every entry passes)."""
+    study_days = payload.get("studyDays") or []
+    workload_dates = [w["date"] for w in payload.get("workload") or []]
+    anchors = study_days[-1:] or sorted(workload_dates)[-1:]
+    if not anchors:
+        return ""
+    anchor = dt.date.fromisoformat(anchors[0])
+    return (anchor - dt.timedelta(days=SUMMARY_STUDY_DAYS_WINDOW)).isoformat()
 
 
 def summary_of(payload: dict) -> dict:
@@ -1803,11 +1756,9 @@ def summary_of(payload: dict) -> dict:
     (count) and `streak.longest`, both copied through as-is. The full `progress.json`
     keeps every study day, uncapped.
 
-    `schedule` (the current week's Today's-board slice) rides through whole too — it is
-    one week of compact rows, small either way, and the summary is exactly where the
-    landing's Today's-board drill reads it from (no separate fetch for "what do I do
-    today"). `effortCeiling`/`effortFloor` (two numbers) back the workload bar's
-    Light/Moderate/Heavy band next to it.
+    The windows count back from the newest study day (`_window_anchor`), never from
+    `generatedAt`, so the summary is a function of the data. `effortCeiling`/`effortFloor`
+    (two numbers) back the workload bar's Light/Moderate/Heavy band.
 
     `probes` rides through whole too — the Probe log is ~1 row/week, small either way, and
     it's the ONLY place a disposable, cold recognition probe is counted (see
@@ -1823,8 +1774,7 @@ def summary_of(payload: dict) -> dict:
         {"lcNumber": p["lcNumber"], "title": p["title"], "difficulty": p.get("difficulty")}
         for p in trophy_case.get("graduated") or []
     ]
-    generated_at = dt.date.fromisoformat(payload["generatedAt"])
-    cutoff = (generated_at - dt.timedelta(days=SUMMARY_STUDY_DAYS_WINDOW)).isoformat()
+    cutoff = _window_cutoff(payload)
     recent_study_days = [d for d in (payload.get("studyDays") or []) if d >= cutoff]
     summary = {
         "schemaVersion": payload["schemaVersion"],
@@ -1834,21 +1784,17 @@ def summary_of(payload: dict) -> dict:
         "difficulty": payload["difficulty"],
         "streak": payload["streak"],
         "coverage": payload["coverage"],
-        "onSchedule": payload["onSchedule"],
         "badges": payload["badges"],
         "trophyCase": {"graduated": compact_graduated,
                        "retired": trophy_case.get("retired") or []},
         "techniques": payload.get("techniques") or [],
         "studyDays": recent_study_days,
-        "schedule": payload.get("schedule"),
         "workload": [w for w in payload.get("workload") or [] if w["date"] >= cutoff],
         "effortCeiling": payload.get("effortCeiling"),
         "effortFloor": payload.get("effortFloor"),
         "probes": payload.get("probes"),
     }
     summary.update({key: payload[key] for key in SUMMARY_PASSTHROUGH_KEYS if key in payload})
-    if "warnings" in payload:
-        summary["warnings"] = payload["warnings"]
     return summary
 
 
@@ -1871,20 +1817,25 @@ def build_schedule_history(today: dt.date) -> dict:
 
 # ── outputs ─────────────────────────────────────────────────────────────────────────
 
-def render_banner(stats: dict) -> str:
-    s = stats["streak"]
+def _current_streak(stats: dict, today: dt.date) -> int:
+    """The live streak on `today`, applied to the payload's streak facts. Printed only
+    (banner, README badge, console line); never written into a dashboard file."""
+    return study_streak.streak_on(stats["streak"], today)["current"]
+
+
+def render_banner(stats: dict, today: dt.date) -> str:
+    current = _current_streak(stats, today)
     pl = stats["pipeline"]
     trophies = pl["graduated"] + pl["retired"]
-    flame = f"🔥 {s['current']}-day streak" if s["current"] else "no active streak"
+    flame = f"🔥 {current}-day streak" if current else "no active streak"
     return f"{flame} · {trophies} mastered (🎓{pl['graduated']} 🏆{pl['retired']}) · " \
            f"{stats['totals']['reps']} reps — dashboard: {SITE}/progress"
 
 
-def badge_line(stats: dict, owner_repo: str | None) -> str:
-    s = stats["streak"]
+def badge_line(stats: dict, owner_repo: str | None, today: dt.date) -> str:
     pl = stats["pipeline"]
     cov = stats.get("coverage") or {}
-    parts = [f"🔥 {s['current']}-day streak",
+    parts = [f"🔥 {_current_streak(stats, today)}-day streak",
              f"🎓 {pl['graduated']} graduated",
              f"🏆 {pl['retired']} retired"]
     if cov:
@@ -1938,10 +1889,14 @@ def main() -> None:
     # to --banner's one line.
     with contextlib.redirect_stdout(sys.stderr):
         today = session_date.resolve_datetime(args.date).date()
-    stats, warnings = build_payload(today)
+    try:
+        stats, warnings = build_payload(today)
+    except OSError as exc:
+        print(f"ERROR: could not read the tracker ({exc}); wrote nothing.", file=sys.stderr)
+        sys.exit(EXIT_TRACKER_UNREADABLE)
 
     if args.banner:
-        print(render_banner(stats))
+        print(render_banner(stats, today))
         return
 
     if args.stdout:
@@ -1950,7 +1905,7 @@ def main() -> None:
         contract_schema.check(stats, SCHEMA)
         print(f"valid: {stats['totals']['reps']} reps · "
               f"{len(stats['problems'])} problems · {len(stats['badges'])} badges · "
-              f"{stats['streak']['current']}-day streak", file=sys.stderr)
+              f"{_current_streak(stats, today)}-day streak", file=sys.stderr)
     else:
         contract_schema.check(stats, SCHEMA)
         DASHBOARD.mkdir(parents=True, exist_ok=True)
@@ -1958,20 +1913,18 @@ def main() -> None:
         # progress*.json as a human artifact (`--stdout` stays indented for that), and the
         # site fetches them — indentation alone was ~40% of progress-summary.json's bytes
         # once techniques[]/studyDays[] joined the summary.
-        full_payload = json.dumps(stats, ensure_ascii=False, separators=(",", ":"))
-        OUT.write_text(full_payload + "\n", encoding="utf-8")
-        summary_payload = json.dumps(summary_of(stats), ensure_ascii=False, separators=(",", ":"))
-        OUT_SUMMARY.write_text(summary_payload + "\n", encoding="utf-8")
-        # Compact, same as progress-summary.json — see OUT_HISTORY.
-        history_payload = json.dumps(build_schedule_history(today), ensure_ascii=False,
-                                     separators=(",", ":"))
-        OUT_HISTORY.write_text(history_payload + "\n", encoding="utf-8")
-        changed = update_readme_badge(badge_line(stats, args.repo))
-        print(f"wrote {OUT.relative_to(REPO)} + {OUT_SUMMARY.relative_to(REPO)} + "
-              f"{OUT_HISTORY.relative_to(REPO)} "
+        compact = {"ensure_ascii": False, "separators": (",", ":")}
+        # OUT_HISTORY is compact too, same as progress-summary.json.
+        outputs = [(OUT, stats), (OUT_SUMMARY, summary_of(stats)),
+                   (OUT_HISTORY, build_schedule_history(today))]
+        written = [path for path, payload in outputs
+                   if json_out.write_json(path, payload, **compact)]
+        changed = update_readme_badge(badge_line(stats, args.repo, today))
+        listed = " + ".join(str(path.relative_to(REPO)) for path in written)
+        print(f"{'wrote ' + listed if written else 'unchanged'} "
               f"({stats['totals']['reps']} reps, "
               f"{stats['pipeline']['graduated']}🎓 {stats['pipeline']['retired']}🏆, "
-              f"{stats['streak']['current']}-day streak)"
+              f"{_current_streak(stats, today)}-day streak)"
               + (" · README badge updated" if changed else ""))
 
     # Warnings go to stderr so --stdout / --validate keep a clean JSON stdout.

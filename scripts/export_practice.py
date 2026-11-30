@@ -45,6 +45,7 @@ import _console
 import contract_schema
 import dashboard_indexes
 import effort_budget as eb
+import json_out
 import new_problem
 import session_date
 
@@ -788,7 +789,7 @@ def main() -> None:
     derived = dashboard_indexes.build_practice_files(payload)
     dashboard_indexes.exit_on_schema_errors(derived)
     DASHBOARD.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(rendered + "\n", encoding="utf-8")
+    json_out.write_json(OUT, payload, ensure_ascii=False, indent=2)
     dashboard_indexes.write_files(DASHBOARD, derived)
     print(f"wrote {OUT.relative_to(REPO)} ({count} problems)")
 

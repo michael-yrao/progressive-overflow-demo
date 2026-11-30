@@ -51,13 +51,13 @@
       "description": "SR-honest study-day streak: rewards practicing when due, with a replenishing streak-freeze bank, never raw daily grind.",
       "required": ["longest", "studyDays"],
       "properties": {
-        "current": { "type": "integer", "minimum": 0 },
+        "current": { "type": "integer", "minimum": 0, "deprecated": true, "description": "Older engines only." },
         "run": { "type": "integer", "minimum": 0, "description": "The run length ending at the last study day, whatever today is. A reader applies its own today to this (and `freezes`) instead of trusting `current`, which is true only as of generation." },
         "longest": { "type": "integer", "minimum": 0 },
         "lastStudyDay": { "type": ["string", "null"], "format": "date" },
         "studyDays": { "type": "integer", "minimum": 0 },
         "freezes": { "type": "integer", "minimum": 0 },
-        "freezesLeft": { "type": "integer", "minimum": 0 },
+        "freezesLeft": { "type": "integer", "minimum": 0, "deprecated": true, "description": "Older engines only." },
         "freezeMax": { "type": "integer", "minimum": 0 },
         "frozenDays": { "type": "array", "items": { "type": "string", "format": "date" } }
       }
@@ -75,7 +75,8 @@
     },
     "onSchedule": {
       "type": "object",
-      "description": "SR adherence gauge derived from each row's Next Review Date vs today.",
+      "deprecated": true,
+      "description": "Older engines only.",
       "properties": {
         "totalActive": { "type": "integer", "minimum": 0 },
         "dueToday": { "type": "integer", "minimum": 0 },
@@ -132,7 +133,8 @@
       "items": { "type": "string", "format": "date" }
     },
     "schedule": {
-      "description": "The CURRENT week's Daily Schedule table — the compact slice behind the dashboard's Today's-board drill (\"what do I do today\"). null when no current weekly schedule file was found. Present in BOTH progress.json and progress-summary.json (one week of compact rows, small either way). Carries ALL 7 days; the viewer picks 'today' by its OWN local date against each day's `date` — this file never bakes in a server-side today, since the summary can be viewed days after it was generated.",
+      "deprecated": true,
+      "description": "Older engines only.",
       "oneOf": [
         { "$ref": "#/definitions/scheduleWeek" },
         { "type": "null" }
@@ -183,7 +185,8 @@
     },
     "warnings": {
       "type": "array",
-      "description": "Fail-soft notes about inputs that could not be fully read; a partial file is still valid.",
+      "deprecated": true,
+      "description": "Older engines only.",
       "items": { "type": "string" }
     }
   },

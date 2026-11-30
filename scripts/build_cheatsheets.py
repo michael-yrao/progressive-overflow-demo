@@ -53,6 +53,7 @@ import sys
 from pathlib import Path
 
 import _console
+import json_out
 
 _console.force_utf8()
 
@@ -729,9 +730,11 @@ def main() -> None:
         print(f"valid: {n_tech} techniques · {n_sig} signals{tree_note}", file=sys.stderr)
     else:
         DASHBOARD.mkdir(parents=True, exist_ok=True)
-        OUT.write_text(text, encoding="utf-8")
+        # An unchanged sheet keeps its stamp. The schema copy below stays a byte copy.
+        sheet_written = json_out.write_json(OUT, payload, indent=2, ensure_ascii=False)
         write_schema_copy()
-        print(f"wrote {OUT.relative_to(REPO)} + {OUT_SCHEMA.relative_to(REPO)} "
+        state = "wrote" if sheet_written else "unchanged"
+        print(f"{state} {OUT.relative_to(REPO)} + {OUT_SCHEMA.relative_to(REPO)} "
               f"({n_tech} techniques, {n_sig} signals{tree_note})")
 
     for w in warnings:

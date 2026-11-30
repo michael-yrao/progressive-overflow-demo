@@ -26,6 +26,7 @@ from typing import Callable
 
 import _console
 import contract_schema
+import json_out
 
 REPO = Path(__file__).resolve().parent.parent
 DASHBOARD = REPO / "dashboard"
@@ -106,7 +107,7 @@ def write_files(dashboard: Path, files: dict[str, dict], *, prune_showcase: bool
     for relative, payload in files.items():
         target = dashboard / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(render_compact(payload), encoding="utf-8")
+        json_out.write_json(target, payload, ensure_ascii=False, separators=(",", ":"))
     if prune_showcase:
         for stale in _stale_showcase_files(dashboard, files):
             stale.unlink()
