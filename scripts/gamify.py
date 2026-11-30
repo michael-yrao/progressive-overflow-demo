@@ -65,6 +65,9 @@ import effort_budget as eb
 # late-night regeneration onto the next calendar day.
 import session_date
 
+# The one streak rule, shared with the SessionStart hook.
+import study_streak
+
 # "Which file is problem N" comes from links.solution_files() (keyed by the leading number,
 # same walk as links.find_file) — reused rather than re-globbed here so a problem's `file`
 # field can never disagree with the `[file]` link the coach pastes in chat.
@@ -108,6 +111,13 @@ SITE = "https://progressiveoverflow.com"
 # streak.longest — nothing is lost by trimming the date list itself. 183 days (~26 weeks)
 # gives the calendar a little slack beyond what it renders.
 SUMMARY_STUDY_DAYS_WINDOW = 183
+
+# `weeks` carries only the newest week bodies; every week start rides in `weekStarts` and the
+# full bodies live in schedule-history.json.
+SUMMARY_RECENT_WEEKS = 2
+
+# The week and config facts the summary copies through whole when the payload has them.
+SUMMARY_PASSTHROUGH_KEYS = ("weekStarts", "weeks", "sessionRolloverHour", "onScheduleTarget")
 
 # The comfort ladder as an ordinal, so a timeline can be plotted as a step chart.
 # Keyed by glyph, never by the words blank/shaky/clean/graduated (the config scrape
@@ -851,48 +861,21 @@ def study_days(rows: list[dict]) -> list[dt.date]:
     return sorted(seen)
 
 
-def _missed_days(prev: dt.date, cur: dt.date) -> list[dt.date]:
-    """The calendar days strictly between two dates."""
-    return [prev + dt.timedelta(days=n) for n in range(1, (cur - prev).days)]
-
-
 def compute_streak(days: list[dt.date], freeze_max: int, earn_every: int,
                    today: dt.date) -> dict:
     """Current + longest study-day streak, with a spendable streak-freeze bank.
 
-    A streak counts DISTINCT days practiced. The bank starts full at `freeze_max`; every
-    `earn_every`-th study day (counted over the whole history) earns one freeze, never
-    past the max. Each missed calendar day between two study days spends one freeze and
-    keeps the run going without adding to it (the day goes to `frozenDays`); a gap longer
-    than the bank breaks the run and empties the bank. Today is not missed until it is
-    over, so the trailing misses are `(today - last).days - 1`: `current` is the run while
-    the bank covers them, else 0. `freezes` is the bank right after the last study day;
-    `freezesLeft` is what remains once the trailing misses are spent.
+    The rule lives in study_streak.py: `streak_facts` (true whatever today is) then
+    `streak_on` (spends the trailing misses). This merges them into the contract's
+    `streak` object, plus `run`, the run length ending at the last study day.
     """
-    bank, run, longest = freeze_max, 0, 0
-    frozen: list[dt.date] = []
-    for index, day in enumerate(days):
-        missed = _missed_days(days[index - 1], day) if index else []
-        if missed and len(missed) <= bank:
-            bank -= len(missed)
-            frozen = frozen + missed
-        elif missed:
-            run, bank = 0, 0
-        run += 1
-        longest = max(longest, run)
-        if (index + 1) % earn_every == 0:
-            bank = min(freeze_max, bank + 1)
-    if not days:
-        return {"current": 0, "longest": 0, "lastStudyDay": None, "studyDays": 0,
-                "freezes": bank, "freezesLeft": bank, "freezeMax": freeze_max,
-                "frozenDays": []}
-    trailing = _missed_days(days[-1], today)
-    is_live = len(trailing) <= bank
-    return {"current": run if is_live else 0, "longest": longest,
-            "lastStudyDay": days[-1].isoformat(), "studyDays": len(days),
-            "freezes": bank, "freezesLeft": bank - len(trailing) if is_live else 0,
-            "freezeMax": freeze_max,
-            "frozenDays": [d.isoformat() for d in (frozen + trailing if is_live else frozen)]}
+    facts = study_streak.streak_facts(days, freeze_max, earn_every)
+    now = study_streak.streak_on(facts, today)
+    return {"current": now["current"], "longest": facts["longest"],
+            "lastStudyDay": facts["lastStudyDay"], "studyDays": facts["studyDays"],
+            "freezes": facts["freezes"], "freezesLeft": now["freezesLeft"],
+            "freezeMax": facts["freezeMax"], "frozenDays": now["frozenDays"],
+            "run": facts["run"]}
 
 
 # ── coverage header ─────────────────────────────────────────────────────────────────
@@ -1702,6 +1685,14 @@ def compute_badges(stats: dict, problems: list[dict], cfg: dict) -> list[dict]:
     return badges
 
 
+def week_facts(history_weeks: list[dict]) -> dict:
+    """`weekStarts` (every week's Monday) and `weeks` (the last SUMMARY_RECENT_WEEKS bodies)
+    from `parse_schedule_history()`'s ascending list, the same list schedule-history.json
+    is written from."""
+    return {"weekStarts": [w["weekOf"] for w in history_weeks],
+            "weeks": history_weeks[-SUMMARY_RECENT_WEEKS:]}
+
+
 def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
     """Return (payload, warnings). Never raises for a missing/partial input."""
     today = today or dt.date.today()
@@ -1787,6 +1778,9 @@ def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
         "effortCeiling": float(effort_cfg["ceiling"]),
         "effortFloor": float(effort_cfg["floor_min"]),
         "probes": probes,
+        **week_facts(parse_schedule_history(urls, files)),
+        "sessionRolloverHour": session_date.rollover_hour(),
+        "onScheduleTarget": float(cfg["on_schedule_target"]),
     }
     stats["badges"] = compute_badges(stats, problems, cfg)
     stats["problems"] = problems
@@ -1853,6 +1847,7 @@ def summary_of(payload: dict) -> dict:
         "effortFloor": payload.get("effortFloor"),
         "probes": payload.get("probes"),
     }
+    summary.update({key: payload[key] for key in SUMMARY_PASSTHROUGH_KEYS if key in payload})
     if "warnings" in payload:
         summary["warnings"] = payload["warnings"]
     return summary

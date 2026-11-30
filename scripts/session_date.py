@@ -27,7 +27,9 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from datetime import datetime, timedelta
+from pathlib import Path
 
 # A GitHub Actions run is a bot, not a learner mid-session: the wall date is the date.
 CI_ENV_VAR = "GITHUB_ACTIONS"
@@ -39,10 +41,32 @@ import _console
 
 _console.force_utf8()
 
-# Before this hour, a session is assumed to possibly belong to the previous day.
-# 05:00 is late enough to cover a long night and early enough that a genuine
-# early-morning start is not misread (nobody in this repo's history starts at 04:00).
-SMALL_HOURS_CUTOFF = 5
+# Before `session_rollover_hour` (cse.config.yml), a session is assumed to possibly belong
+# to the previous day. The fallback is for a repo with no config yet; it announces itself.
+DEFAULT_CONFIG = {"session_rollover_hour": 5}
+ROLLOVER_KEY = "session_rollover_hour"
+CONFIG_PATH = Path(__file__).resolve().parents[1] / "cse.config.yml"
+
+
+def rollover_hour(config_path: Path | None = None) -> int:
+    """The hour before which a session may belong to the previous day.
+
+    Read from `session_rollover_hour` in cse.config.yml. When the config, PyYAML or the key
+    is missing, falls back to DEFAULT_CONFIG and prints one stderr line saying so.
+    """
+    path = config_path or CONFIG_PATH
+    try:
+        import yaml  # noqa: PLC0415
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        value = loaded.get(ROLLOVER_KEY)
+    except Exception:  # noqa: BLE001 — a missing config is a normal state, not an error
+        value = None
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    fallback = DEFAULT_CONFIG[ROLLOVER_KEY]
+    print(f"session_date: {ROLLOVER_KEY} not set in cse.config.yml; using the default {fallback}",
+          file=sys.stderr)
+    return fallback
 
 # How recent the last commit must be for the session to count as still live.
 #
@@ -106,7 +130,7 @@ def detect_session_date(now: datetime | None = None) -> tuple[datetime, str | No
     one is exactly the failure this module exists to prevent.
     """
     now = now or datetime.now()
-    if now.hour >= SMALL_HOURS_CUTOFF or os.environ.get(CI_ENV_VAR) == CI_ENV_TRUE:
+    if now.hour >= rollover_hour() or os.environ.get(CI_ENV_VAR) == CI_ENV_TRUE:
         return now, None
 
     session = now - timedelta(days=1)

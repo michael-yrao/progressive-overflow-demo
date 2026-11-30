@@ -64,12 +64,12 @@ table to fold rowless probes into the tracker's summary counts (the `+N` suffix)
 
 | # | Date | Problem | Technique | Result | Tracker row? |
 |---|---|---|---|---|---|
-| 1 | 2026-09-07 | 242 Valid Anagram | Hashing | 🔴 | ✅ earned |
-| 2 | 2026-09-15 | 15 3Sum | Two-pointers | 🟢 | — |
-| 3 | 2026-10-02 | 567 Permutation in String | Sliding-window | 🟢 | — |
-| 4 | 2026-10-24 | 703 Kth Largest Element in a Stream | Heap | 🟡 | ✅ earned |
-| 5 | 2026-11-08 | 102 Binary Tree Level Order Traversal | Tree-DFS | 🟢 | — |
-| 6 | 2026-11-14 | 19 Remove Nth Node From End of List | Linked-list | 🟡 | ✅ earned |
+| 1 | 2026-09-14 | 242 Valid Anagram | Hashing | 🔴 | ✅ earned |
+| 2 | 2026-09-22 | 15 3Sum | Two-pointers | 🟢 | — |
+| 3 | 2026-10-09 | 567 Permutation in String | Sliding-window | 🟢 | — |
+| 4 | 2026-10-31 | 703 Kth Largest Element in a Stream | Heap | 🟡 | ✅ earned |
+| 5 | 2026-11-15 | 102 Binary Tree Level Order Traversal | Tree-DFS | 🟢 | — |
+| 6 | 2026-11-21 | 19 Remove Nth Node From End of List | Linked-list | 🟡 | ✅ earned |
 
 _Add one row per probe. Result is 🟢 / 🟡 / 🔴; "Tracker row?" is `—` for a disposable 🟢 or `✅ earned`
 for a 🟡/🔴._

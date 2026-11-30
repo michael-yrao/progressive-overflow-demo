@@ -134,6 +134,34 @@ class StreakTests(unittest.TestCase):
         self.assertEqual(s["lastStudyDay"], "2026-09-20")
 
 
+class WeekFactsTests(unittest.TestCase):
+    @staticmethod
+    def _week(start):
+        return {"weekOf": start, "days": []}
+
+    def test_week_starts_and_recent_bodies(self):
+        four = [self._week(d) for d in ("2026-09-07", "2026-09-14", "2026-10-05", "2026-10-12")]
+        cases = [
+            # (name, history, expected weekStarts, expected weeks)
+            ("four weeks with a gap", four,
+             ["2026-09-07", "2026-09-14", "2026-10-05", "2026-10-12"], four[-2:]),
+            ("one week", four[:1], ["2026-09-07"], four[:1]),
+            ("no weeks", [], [], []),
+        ]
+        for name, history, starts, weeks in cases:
+            with self.subTest(name):
+                self.assertEqual(gamify.week_facts(history), {"weekStarts": starts, "weeks": weeks})
+
+    def test_week_starts_match_schedule_history_file(self):
+        history = [self._week("2026-09-07"), self._week("2026-09-14")]
+        with mock.patch.object(gamify, "parse_schedule_history", return_value=history), \
+                mock.patch.object(gamify, "problem_urls", return_value={}), \
+                mock.patch.object(links, "solution_files", return_value={}):
+            written = gamify.build_schedule_history(dt.date(2026, 9, 20))
+        self.assertEqual(gamify.week_facts(history)["weekStarts"],
+                         [w["weekOf"] for w in written["weeks"]])
+
+
 class PipelineTests(unittest.TestCase):
     def test_counts_and_green_streak_split(self):
         rows = [_row(1, "🔴", 0), _row(2, "🟡", 0), _row(3, "🟢", 0),

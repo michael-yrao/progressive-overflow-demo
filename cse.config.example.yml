@@ -4,6 +4,7 @@
 learner: "Your Name"
 start_date: 2026-07-13
 timezone: UTC            # IANA zone name (e.g. America/New_York); week boundaries and every Action's dates use it
+session_rollover_hour: 5  # local hour (0-23) before which a session still counts as the previous day; a night session ending before it keeps its start date
 target: competitive      # DEFAULT, mission-level goal. fintech_interview | faang_interview | competitive
 reach_beyond: 1          # tiers PAST the target so it's hit with margin. MIN 1, enforced — 0 is rejected.
 daily_cap: 5           # legacy problem COUNT cap — superseded by effort_budget below,

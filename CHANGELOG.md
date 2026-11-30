@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.13.0 — 2026-11-30
+
+- `dashboard/progress.json` and `progress-summary.json` carry five new optional fields:
+  `streak.run`, `weekStarts`, `weeks` (the two newest weeks), `sessionRolloverHour` and
+  `onScheduleTarget`. The site reads them when present and falls back to its old behaviour when
+  they are absent. `streak.current` is still written.
+- New config key `session_rollover_hour` in `cse.config.yml`: the hour before which a late-night
+  session still counts as the previous day. Default 5, the old fixed value. Until you add the
+  key, scripts print one line saying they used the default.
+
 ## v0.12.1 — 2026-10-26
 
 - The saved complexity "why" text per bound now allows up to 2000 characters (was 500).

@@ -135,6 +135,11 @@ SCRIPT_DEFAULTS = (
             "on_schedule_target": "gamification.on_schedule_target",
         },
     ),
+    (
+        "scripts/session_date.py",
+        "DEFAULT_CONFIG",
+        {"session_rollover_hour": "session_rollover_hour"},
+    ),
 )
 
 #: Prefix on every hard finding. `land.py` counts lines containing this marker and holds the

@@ -49,9 +49,10 @@
     "streak": {
       "type": "object",
       "description": "SR-honest study-day streak: rewards practicing when due, with a replenishing streak-freeze bank, never raw daily grind.",
-      "required": ["current", "longest", "studyDays"],
+      "required": ["longest", "studyDays"],
       "properties": {
         "current": { "type": "integer", "minimum": 0 },
+        "run": { "type": "integer", "minimum": 0, "description": "The run length ending at the last study day, whatever today is. A reader applies its own today to this (and `freezes`) instead of trusting `current`, which is true only as of generation." },
         "longest": { "type": "integer", "minimum": 0 },
         "lastStudyDay": { "type": ["string", "null"], "format": "date" },
         "studyDays": { "type": "integer", "minimum": 0 },
@@ -150,6 +151,26 @@
       "type": "number",
       "description": "The learner's daily effort-budget floor, from cse.config.yml's effort_budget.floor_min (default 3.0 if absent). Backs the Today's-board workload bar's Light band (<= this)."
     },
+    "weekStarts": {
+      "type": "array",
+      "description": "Every schedule week's Monday, ascending, from the same list schedule-history.json is written from.",
+      "items": { "type": "string", "format": "date" }
+    },
+    "weeks": {
+      "type": "array",
+      "description": "The newest weeks' full bodies (gamify.py's SUMMARY_RECENT_WEEKS), in the same shape as schedule-history.json's weeks, ascending by weekOf.",
+      "items": { "$ref": "#/definitions/scheduleWeek" }
+    },
+    "sessionRolloverHour": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 23,
+      "description": "cse.config.yml's session_rollover_hour: before this local hour a session still counts as the previous day."
+    },
+    "onScheduleTarget": {
+      "type": "number",
+      "description": "cse.config.yml's gamification.on_schedule_target: the fraction of active rows expected not overdue."
+    },
     "probes": {
       "type": ["object", "null"],
       "description": "The dsa/probes/README.md Probe log — cold, label-stripped, disposable recognition reps. A clean 🟢 probe creates NO tracker row (see the README), so this is the ONLY place it's counted; backs the Recognition tab. null when no Probe log table was found. Present in BOTH progress.json and progress-summary.json (~1 row/week, small either way).",
@@ -188,6 +209,10 @@
         "effortCeiling": { "$ref": "#/properties/effortCeiling" },
         "effortFloor": { "$ref": "#/properties/effortFloor" },
         "probes": { "$ref": "#/properties/probes" },
+        "weekStarts": { "$ref": "#/properties/weekStarts" },
+        "weeks": { "$ref": "#/properties/weeks" },
+        "sessionRolloverHour": { "$ref": "#/properties/sessionRolloverHour" },
+        "onScheduleTarget": { "$ref": "#/properties/onScheduleTarget" },
         "trophyCase": {
           "type": "object",
           "properties": {
