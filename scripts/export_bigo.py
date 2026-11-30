@@ -57,6 +57,7 @@ import contract_schema
 import effort_budget as eb
 import export_showcase as es
 import links
+import session_date
 
 _console.force_utf8()
 
@@ -577,7 +578,7 @@ def main() -> None:
 
 
 def _run(args: argparse.Namespace) -> None:
-    today = dt.date.fromisoformat(args.date) if args.date else dt.date.today()
+    today = dt.date.fromisoformat(args.date) if args.date else session_date.session_today()
 
     try:
         manifest = load_manifest(MANIFEST)

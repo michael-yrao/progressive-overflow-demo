@@ -46,6 +46,7 @@ import contract_schema
 import dashboard_indexes
 import effort_budget as eb
 import new_problem
+import session_date
 
 _console.force_utf8()
 
@@ -742,7 +743,7 @@ def main() -> None:
                      help="override generatedAt (default: today)")
     args = ap.parse_args()
 
-    today = dt.date.fromisoformat(args.date) if args.date else dt.date.today()
+    today = dt.date.fromisoformat(args.date) if args.date else session_date.session_today()
 
     try:
         payload = build_payload(load_specs(SPEC_DIR), today)

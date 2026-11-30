@@ -60,9 +60,8 @@ import contract_schema
 # than re-deriving the same regexes (DRY, and it keeps the two in lockstep).
 import effort_budget as eb
 
-# A session that runs past midnight keeps its START date — see session_date.py. main()
-# resolves "today" through it instead of dt.date.today() so gamify doesn't silently roll a
-# late-night regeneration onto the next calendar day.
+# Session date rule (session_date.py): config-zone local date, minus a day before the
+# rollover hour. main() resolves "today" through it, never dt.date.today().
 import session_date
 
 # The one streak rule, shared with the SessionStart hook.
@@ -1928,18 +1927,15 @@ def main() -> None:
     ap.add_argument("--stdout", action="store_true", help="print the JSON, do not write")
     ap.add_argument("--repo", metavar="OWNER/NAME",
                     help="owner/name for the badge deep-link (default: none)")
-    # --date (not --today) so it matches the flag session_date.resolve_datetime tells the
-    # user to pass when it announces a guess ("Override with --date if that's wrong") —
-    # --today is kept as a hidden alias so any existing caller of the old name still works.
+    # --date is the manual correction of the session date; --today is kept as a hidden
+    # alias so any existing caller of the old name still works.
     ap.add_argument("--date", dest="date", metavar="YYYY-MM-DD",
                     help="override the resolved session date (YYYY-MM-DD or YYYYMMDD)")
     ap.add_argument("--today", dest="date", help=argparse.SUPPRESS)
     args = ap.parse_args()
 
-    # session_date.resolve_datetime announces its heuristic guess with a bare print() —
-    # stdout, the same stream --stdout/--banner use for their own payload. Redirected to
-    # stderr here so the announcement stays visible (CLAUDE.md's fallback-must-announce
-    # rule) without corrupting --stdout's JSON or adding a line to --banner's one line.
+    # Resolver output goes to stderr so it never corrupts --stdout's JSON or adds a line
+    # to --banner's one line.
     with contextlib.redirect_stdout(sys.stderr):
         today = session_date.resolve_datetime(args.date).date()
     stats, warnings = build_payload(today)

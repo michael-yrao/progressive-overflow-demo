@@ -183,7 +183,7 @@ def main() -> None:
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         try:
             import session_date  # noqa: PLC0415
-            when = dt.date.fromisoformat(session_date.resolve(fmt="%Y-%m-%d", announce=False))
+            when = dt.date.fromisoformat(session_date.resolve(fmt="%Y-%m-%d"))
         except Exception:  # noqa: BLE001 — fall back to wall clock rather than refusing
             when = dt.date.today()
 

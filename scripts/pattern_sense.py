@@ -43,6 +43,7 @@ import company_demand as cd
 import contract_schema
 import gamify
 import new_problem as npb
+import session_date
 
 _console.force_utf8()
 
@@ -660,7 +661,7 @@ def cmd_export(args: argparse.Namespace) -> int:
         for error in errors:
             print(f"  - {error}", file=sys.stderr)
         return 1
-    today = dt.date.fromisoformat(args.date) if args.date else dt.date.today()
+    today = dt.date.fromisoformat(args.date) if args.date else session_date.session_today()
     payload = build_payload(decks, build_families(entries), today)
     contract_schema.check(payload, SCHEMA)
     if args.check:
@@ -689,7 +690,7 @@ def _decks_from_json(path: Path) -> list[dict]:
 def _print_ingest(code: str, decks: list[dict], families: list[dict]) -> None:
     parsed = parse_results_code(code, decks, families, vocab_hash(families))
     deck = next(d for d in decks if d["week"] == parsed["week"])
-    today = dt.date.today()
+    today = session_date.session_today()
     print(f"Deck {parsed['week']} score: {score(parsed['answers'])}\n")
     print("# paste under the deck in dashboard/pattern_sense.yml")
     print(render_results_block(parsed["answers"], today))

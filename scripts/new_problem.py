@@ -1100,10 +1100,9 @@ def main() -> None:
                          "the attempt history)")
     ap.add_argument("--date", default=None,
                     help="session date (YYYY-MM-DD or YYYYMMDD) for the banner and the "
-                         "dated method suffix; default = auto-detected session date, "
-                         "which past midnight is YESTERDAY if a session is in progress "
-                         "(see scripts/session_date.py). Override only when the "
-                         "auto-detection announces something wrong")
+                         "dated method suffix; default = the session date "
+                         "(see scripts/session_date.py). Override only to correct "
+                         "a wrong date")
     args = ap.parse_args()
     is_blind = args.probe or args.mock
     if not is_blind and not args.pattern:
@@ -1113,7 +1112,7 @@ def main() -> None:
     # stamping wall clock here wrote the wrong attempt date into both the method name
     # and the banner. See session_date.py.
     today = session_date.resolve(args.date)
-    stamp = session_date.resolve(args.date, fmt="%Y%m%d", announce=False)
+    stamp = session_date.resolve(args.date, fmt="%Y%m%d")
     name = snake(args.title)
     # --method accumulates across BOTH spellings: repeated flags and comma-separated
     # values. It used to be a plain scalar, so a repeated flag silently kept only the

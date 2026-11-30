@@ -1060,11 +1060,8 @@ def main() -> None:
 
     cfg = load_config()
     rows = parse_rows()
-    # Resolved the way every other date-touching script here does (session_date.py):
-    # a session past midnight keeps its START date. session_date.resolve_datetime
-    # announces a heuristic guess with a bare print() to stdout — redirected to stderr
-    # so it never lands inside this script's own stdout report (mirrors gamify.py
-    # main()'s identical redirect).
+    # Session date rule (session_date.py): config-zone local date, minus a day before the
+    # rollover hour. Resolver output goes to stderr so stdout stays this script's report.
     with contextlib.redirect_stdout(sys.stderr):
         today = session_date.resolve_datetime(args.today).date()
 

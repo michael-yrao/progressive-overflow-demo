@@ -2516,17 +2516,13 @@ class PayloadTests(unittest.TestCase):
 
 
 class MainStdoutCleanTests(unittest.TestCase):
-    """main()'s session-date resolution must never leak session_date.resolve_datetime's
-    announcement onto stdout: --stdout must still emit parseable JSON and --banner must
-    still emit exactly one line. The real detect_session_date heuristic depends on the
-    wall clock and git state, so the announcement is FORCED here via a monkeypatched
-    resolve_datetime rather than relying on hitting the real heuristic by chance."""
+    """main() must keep any stdout line the session-date resolver prints off stdout:
+    --stdout must still emit parseable JSON and --banner exactly one line. A resolver that
+    prints is FORCED here via a monkeypatched resolve_datetime."""
 
     @staticmethod
-    def _announcing_resolve_datetime(explicit=None, *, now=None, announce=True):
-        if announce:
-            print("Using session date 2026-09-20 (forced for test). "
-                  "Override with --date if that's wrong.")
+    def _announcing_resolve_datetime(explicit=None, *, now=None):
+        print("Using session date 2026-09-20 (forced for test).")
         return dt.datetime(2026, 9, 20)
 
     def _run_main(self, argv):
@@ -2551,15 +2547,14 @@ class MainStdoutCleanTests(unittest.TestCase):
 
 
 class MainDateFlagTests(unittest.TestCase):
-    """--date is the flag name main() actually documents and session_date.resolve_datetime
-    itself references in its announcement ("Override with --date if that's wrong") —
-    --today is kept only as a hidden alias so an existing caller of the old name still
-    works. Both must reach resolve_datetime's `explicit` param identically."""
+    """--date is the documented flag; --today is kept only as a hidden alias so an existing
+    caller of the old name still works. Both must reach resolve_datetime's `explicit`
+    param identically."""
 
     def _captured_explicit(self, argv):
         captured: dict = {}
 
-        def fake_resolve(explicit=None, *, now=None, announce=True):
+        def fake_resolve(explicit=None, *, now=None):
             captured["explicit"] = explicit
             return dt.datetime(2026, 9, 20)
 

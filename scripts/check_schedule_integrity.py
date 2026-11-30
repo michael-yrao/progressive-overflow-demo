@@ -565,11 +565,8 @@ def main() -> None:
                     help="override the resolved session date used to pick the current week")
     args = ap.parse_args()
 
-    # session_date.resolve_datetime announces a heuristic guess with a bare print() to
-    # stdout, the same stream this script's own findings use — redirected to stderr so an
-    # announcement (rare: only past-midnight with a dirty tree or a live commit) never
-    # turns a clean, no-findings run into non-silent stdout. See gamify.py main()'s
-    # identical redirect for --stdout's own reason to keep stdout clean.
+    # Session date rule (session_date.py): config-zone local date, minus a day before the
+    # rollover hour. Resolver output goes to stderr so stdout stays this script's findings.
     with contextlib.redirect_stdout(sys.stderr):
         today = session_date.resolve_datetime(args.date).date()
 

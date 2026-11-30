@@ -177,7 +177,7 @@ def main() -> int:
     ap.add_argument("--intake", type=int, help="one intake rate instead of 0..5")
     ap.add_argument("--check", action="store_true", help="exit 1 when the configured intake reads piling")
     args = ap.parse_args()
-    start = session_date.resolve_datetime(None, announce=False).date()
+    start = session_date.resolve_datetime(None).date()
     eb_cfg, (ladder, forecast), rows = eb.load_config(), load_ladder_and_forecast(), load_tracker()
     tally = sum((tally_text(p.read_text(encoding="utf-8")) for p in schedule_files()), Counter())
     configured = eb_cfg["intake_per_week"]

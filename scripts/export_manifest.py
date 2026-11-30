@@ -32,6 +32,7 @@ from pathlib import Path
 import _console
 import contract_schema
 import dashboard_indexes
+import session_date
 
 REPO = Path(__file__).resolve().parent.parent
 DASHBOARD = REPO / "dashboard"
@@ -157,7 +158,7 @@ def main() -> None:
                      help="hash the git index's bytes for staged files (what the commit holds)")
     args = ap.parse_args()
 
-    today = dt.date.fromisoformat(args.date) if args.date else dt.date.today()
+    today = dt.date.fromisoformat(args.date) if args.date else session_date.session_today()
     target = DASHBOARD / MANIFEST_NAME
     read_bytes = staged_byte_source(REPO, DASHBOARD) if args.staged else Path.read_bytes
     manifest = build_manifest(DASHBOARD, today, read_bytes)

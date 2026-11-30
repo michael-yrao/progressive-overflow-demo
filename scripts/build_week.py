@@ -62,6 +62,7 @@ import fold_record
 import fold_schedule
 import links
 import schedule_priority
+import session_date
 
 _console.force_utf8()
 
@@ -677,7 +678,7 @@ def run(args: argparse.Namespace, repo: Path, opener: Opener) -> str:
     is_operator_request = args.dry_run or args.week is not None or args.early
     if not automation.is_enabled and not is_operator_request:
         return "skipped: weekly build is off"
-    now = args.now or dt.datetime.now(zone).replace(tzinfo=None)
+    now = args.now or session_date.clock_now(zone)
     if args.top_up:
         return top_up(args, now, repo, root_cfg, automation, opener)
     target = resolve_target(args, now, repo, root_cfg, automation)

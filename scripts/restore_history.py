@@ -27,9 +27,9 @@ import ast
 import io
 import re
 import tokenize
-from datetime import datetime
 from pathlib import Path
 
+import session_date
 from new_problem import (
     BLOCK_SEPARATOR,
     REGION_HEAD,
@@ -310,13 +310,14 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true", help="report only")
     args = ap.parse_args()
 
-    # Explicit --date wins; else auto-detect the session date from the stubs themselves
-    # (survives a past-midnight close-out); else fall back to the wall clock.
-    session_date = args.date or detect_session_stamp() or datetime.now().strftime("%Y%m%d")
-    if not args.all and not args.date and session_date != datetime.now().strftime("%Y%m%d"):
-        print(f"Using session date {session_date} (auto-detected from stubs; "
-              f"wall clock is {datetime.now().strftime('%Y%m%d')}).")
-    stamp = None if args.all else session_date
+    # Explicit --date wins; else the stubs' own newest dated attempt (it survives a
+    # close-out that runs after the rollover hour); else the session date.
+    rule_stamp = session_date.resolve(fmt="%Y%m%d")
+    session_stamp = args.date or detect_session_stamp() or rule_stamp
+    if not args.all and not args.date and session_stamp != rule_stamp:
+        print(f"Using session date {session_stamp} (auto-detected from stubs; "
+              f"the session-date rule says {rule_stamp}).")
+    stamp = None if args.all else session_stamp
     verb = "Would restore" if args.dry_run else "Restored"
     done, kept, warnings, renames = [], [], [], []
 

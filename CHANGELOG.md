@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.14.0 — 2026-11-30
+
+- The session date follows one rule everywhere: before `session_rollover_hour` local time (in
+  your `timezone`), it is still the previous day. Scripts no longer guess from uncommitted changes
+  or recent commits, so scripts, hooks and CI always agree on the date. `--date` still corrects a
+  date by hand.
+- Exported dashboard files stamp `generatedAt` with that same session date.
+
 ## v0.13.0 — 2026-11-30
 
 - `dashboard/progress.json` and `progress-summary.json` carry five new optional fields:
