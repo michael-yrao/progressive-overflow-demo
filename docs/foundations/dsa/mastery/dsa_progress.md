@@ -36,22 +36,19 @@ Notes for the coach / future agents:
 - Replace the example row below with your own once you log your first problem.
 -->
 
-> **56+3** problems &nbsp;·&nbsp; **211+3** reps
+> **56+3** problems &nbsp;·&nbsp; **214+3** reps
 
 | | 🏆 Retired | 🎓 Graduated | 🟢 Clean | 🟡 Shaky | 🔴 Blank |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| **Solutions** | 2 | 12 | 35 | 4 | 5 |
+| **Solutions** | 2 | 12 | 36 | 6 | 2 |
 
 | Difficulty | Problem | Comfort | Streak | Next Review Date | Latest Rep Date | Rep Dates |
 |---|---|---|---|---|---|---|
-| Medium | [323. Number of Connected Components in an Undirected Graph](https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/) | 🔴 | 0 | 2026-11-26 | 2026-11-24 | 2026-10-06, 2026-10-16, 2026-11-18, 2026-11-24 |
-| Hard | [42. Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/) | 🔴 | 0 | 2026-11-27 | 2026-11-25 | 2026-11-25 |
 | Medium | [238. Product of Array Except Self](https://leetcode.com/problems/product-of-array-except-self/) | 🔴 | 0 | 2026-11-27 | 2026-11-25 | 2026-07-21, 2026-08-22, 2026-08-25, 2026-09-26, 2026-11-25 |
 | Hard | [124. Binary Tree Maximum Path Sum](https://leetcode.com/problems/binary-tree-maximum-path-sum/) | 🔴 | 0 | 2026-11-29 | 2026-11-27 | 2026-08-04, 2026-08-16, 2026-08-28, 2026-09-27, 2026-11-27 |
 | Easy | [283. Move Zeroes](https://leetcode.com/problems/move-zeroes/) | 🟢 | 2 | 2026-11-30 | 2026-10-01 | 2026-08-08, 2026-08-19, 2026-09-01, 2026-10-01 |
 | Medium | [19. Remove Nth Node From End of List](https://leetcode.com/problems/remove-nth-node-from-end-of-list/) | 🟡 | 0 | 2026-12-01 | 2026-11-21 | 2026-11-21 |
 | Medium | [33. Search in Rotated Sorted Array](https://leetcode.com/problems/search-in-rotated-sorted-array/) | 🟡 | 0 | 2026-12-01 | 2026-11-21 | 2026-09-29, 2026-10-10, 2026-10-22, 2026-11-21 |
-| Easy | [125. Valid Palindrome](https://leetcode.com/problems/valid-palindrome/) | 🔴 | 0 | 2026-12-01 | 2026-11-29 | 2026-09-02, 2026-10-02, 2026-10-12, 2026-10-22, 2026-11-07, 2026-11-17, 2026-11-29 |
 | Easy | [104. Maximum Depth of Binary Tree](https://leetcode.com/problems/maximum-depth-of-binary-tree/) | 🟡 | 0 | 2026-12-04 | 2026-11-24 | 2026-11-24 |
 | Medium | [875. Koko Eating Bananas](https://leetcode.com/problems/koko-eating-bananas/) | 🟢 | 2 | 2026-12-04 | 2026-10-05 | 2026-08-04, 2026-08-11, 2026-08-21, 2026-09-05, 2026-10-05 |
 | Medium | [167. Two Sum II](https://leetcode.com/problems/two-sum-ii/) | 🟢 | 1 | 2026-12-05 | 2026-11-05 | 2026-07-28, 2026-08-30, 2026-09-12, 2026-10-13, 2026-10-28, 2026-11-05 |
@@ -62,6 +59,8 @@ Notes for the coach / future agents:
 | Medium | [128. Longest Consecutive Sequence](https://leetcode.com/problems/longest-consecutive-sequence/) | 🟢 | 1 | 2026-12-09 | 2026-11-09 | 2026-07-31, 2026-09-02, 2026-09-12, 2026-09-15, 2026-09-23, 2026-10-03, 2026-11-02, 2026-11-09 |
 | Hard | [269. Alien Dictionary](https://leetcode.com/problems/alien-dictionary/) | 🟡 | 0 | 2026-12-09 | 2026-11-29 | 2026-09-16, 2026-09-26, 2026-10-06, 2026-11-06, 2026-11-19, 2026-11-29 |
 | Medium | [973. K Closest Points to Origin](https://leetcode.com/problems/k-closest-points-to-origin/) | 🟢 | 1 | 2026-12-10 | 2026-11-10 | 2026-09-20, 2026-09-25, 2026-10-26, 2026-11-02, 2026-11-10 |
+| Hard | [42. Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/) | 🟡 | 0 | 2026-12-11 | 2026-12-01 | 2026-11-25, 2026-12-01 |
+| Easy | [125. Valid Palindrome](https://leetcode.com/problems/valid-palindrome/) | 🟡 | 0 | 2026-12-11 | 2026-12-01 | 2026-09-02, 2026-10-02, 2026-10-12, 2026-10-22, 2026-11-07, 2026-11-17, 2026-11-29, 2026-12-01 |
 | Easy | [704. Binary Search](https://leetcode.com/problems/binary-search/) | 🟢 | 1 | 2026-12-11 | 2026-11-11 | 2026-07-26, 2026-08-26, 2026-11-01, 2026-11-11 |
 | Easy | [21. Merge Two Sorted Lists](https://leetcode.com/problems/merge-two-sorted-lists/) | 🟢 | 2 | 2026-12-16 | 2026-10-17 | 2026-09-17, 2026-10-17 |
 | Medium | [75. Sort Colors](https://leetcode.com/problems/sort-colors/) | 🟢 | 2 | 2026-12-18 | 2026-10-19 | 2026-09-19, 2026-10-19 |
@@ -77,6 +76,7 @@ Notes for the coach / future agents:
 | Medium | [133. Clone Graph](https://leetcode.com/problems/clone-graph/) | 🟢 | 2 | 2026-12-28 | 2026-10-29 | 2026-09-24, 2026-09-28, 2026-10-29 |
 | Medium | [146. LRU Cache](https://leetcode.com/problems/lru-cache/) | 🟢 | 2 | 2026-12-29 | 2026-10-30 | 2026-07-30, 2026-08-29, 2026-09-09, 2026-09-19, 2026-09-24, 2026-10-30 |
 | Medium | [74. Search a 2D Matrix](https://leetcode.com/problems/search-a-2d-matrix/) | 🟢 | 2 | 2026-12-30 | 2026-10-31 | 2026-09-25, 2026-10-31 |
+| Medium | [323. Number of Connected Components in an Undirected Graph](https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/) | 🟢 | 1 | 2026-12-30 | 2026-11-30 | 2026-10-06, 2026-10-16, 2026-11-18, 2026-11-24, 2026-11-30 |
 | Medium | [1011. Capacity To Ship Packages Within D Days](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/) | 🟢 | 2 | 2026-12-30 | 2026-10-31 | 2026-09-28, 2026-10-31 |
 | Hard | [332. Reconstruct Itinerary](https://leetcode.com/problems/reconstruct-itinerary/) | 🟢 | 2 | 2027-01-02 | 2026-11-03 | 2026-09-18, 2026-09-29, 2026-11-03 |
 | Medium | [55. Jump Game](https://leetcode.com/problems/jump-game/) | 🟢 | 2 | 2027-01-03 | 2026-11-04 | 2026-09-30, 2026-11-04 |
@@ -107,5 +107,5 @@ Problems for algorithmic depth — not part of the spaced-repetition stats. Thes
 
 ## 🏆 Retired
 
-- 56. Merge Intervals — retired 2026-05-27
-- 347. Top K Frequent Elements — retired 2026-06-30
+- 56. Merge Intervals — retired 2026-05-29
+- 347. Top K Frequent Elements — retired 2026-07-02
