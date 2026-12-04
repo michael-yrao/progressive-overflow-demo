@@ -401,7 +401,34 @@ def count_rowless_probes(readme: Path = SOURCE_ROOT.parent / "probes" / "README.
     return count
 
 
-def build_summary_lines(table_rows: list[dict], retired: int = 0) -> list[str]:
+def prior_counts(table_rows: list[dict]) -> tuple[int, int] | None:
+    """(listed, pending) from prior.yml, or None when it cannot be read. This script runs
+    without PyYAML by design, so prior_solves and curriculum are imported here, lazily, and
+    curriculum only once a prior.yml lists something."""
+    import prior_solves  # noqa: PLC0415
+    try:
+        prior = prior_solves.load(prior_solves.PRIOR_PATH)
+    except ImportError:
+        print("prior solves not counted: PyYAML is not installed", file=sys.stderr)
+        return None
+    except prior_solves.PriorError as exc:
+        # land.py counts `ERROR:` lines and holds the push
+        print(f"ERROR: {prior_solves.PRIOR_PATH}: {exc}", file=sys.stderr)
+        return None
+    if not prior:
+        return None
+    try:
+        import curriculum  # noqa: PLC0415
+    except ImportError:
+        print("prior solves not counted: PyYAML is not installed", file=sys.stderr)
+        return None
+    tracked = (extract_problem_number(row["problem"]) for row in table_rows)
+    return prior_solves.counts(prior, curriculum.intake_order(),
+                               [number for number in tracked if number is not None])
+
+
+def build_summary_lines(table_rows: list[dict], retired: int = 0,
+                        prior: tuple[int, int] | None = None) -> list[str]:
     attempted_rows = [row for row in table_rows if row["latest"] is not None]
     unique_problems = len({
         extract_problem_number(row["problem"])
@@ -419,6 +446,10 @@ def build_summary_lines(table_rows: list[dict], retired: int = 0) -> list[str]:
         1 for row in table_rows
         if row["comfort"] in (COMFORT_GRADUATED, COMFORT_RETIRED)
     )
+    # Prior solves are claims, not reps: they are never in the two counts above, only named
+    # after them as `P solved before (Q to recheck)` when prior.yml lists any.
+    prior_suffix = (f" &nbsp;·&nbsp; **{prior[0]}** solved before (**{prior[1]}** to recheck)"
+                    if prior and prior[0] > 0 else "")
     return [
         "",
         # "reps", not "attempts" (renamed Aug 9, 2026 at the learner's request): an *attempt* connotes
@@ -433,6 +464,7 @@ def build_summary_lines(table_rows: list[dict], retired: int = 0) -> list[str]:
         (
             f"> **{unique_problems}{_p}** problems "
             f"&nbsp;·&nbsp; **{total_attempts}{_p}** reps"
+            f"{prior_suffix}"
         ),
         "",
         f"| | {COMFORT_RETIRED} Retired | {COMFORT_GRADUATED} Graduated | {COMFORT_CLEAN} Clean | {COMFORT_SHAKY} Shaky | {COMFORT_BLANK} Blank |",
@@ -1016,7 +1048,8 @@ def main() -> None:
     while filtered_prefix and filtered_prefix[-1].strip() == "":
         filtered_prefix.pop()
 
-    summary_lines = build_summary_lines(sorted_rows, retired=count_retired_entries(lines))
+    summary_lines = build_summary_lines(sorted_rows, retired=count_retired_entries(lines),
+                                        prior=prior_counts(sorted_rows))
 
     # Replace legacy header/separator with new format
     header_and_after = []

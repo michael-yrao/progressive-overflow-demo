@@ -1737,3 +1737,82 @@ decisions:
       overdue filled Mon and Tue to 7.6 units while Fri and Sat held 2.4. `scheduling/SKILL.md`
       and `weekly-build.md` say "least-loaded days with room". No `cse.config.yml` value changed.
     affects: [scheduling]
+
+  - id: practice-free-tier-reference-dec01
+    date: 2026-12-01
+    summary: >-
+      SUPERSEDES the analyzer-first grading in `practice-site-complexity-oct19` and in the fold.
+      Complexity feedback on the site is tiered, and everyone, the owner included, starts on Free
+      (the list lives in the site repo's `TIERS.md`). Free grades the learner's stated time and
+      space against the written reference (`dashboard/bigo.yml` through big-o.json) and shows
+      that reference's itemized why under each axis on a pass and on a miss; it never runs the
+      complexity analyzer on the learner's code. `fold_attempt.py` judges from the same source:
+      the Pro-tier grader's `graded` bounds when the attempt header carries them, else the
+      written reference. The analyzer stays the coach's "prove yours first" tool in chat. Owner,
+      2026-12-01: "free tier just gets what we wrote instead of attempting to read the solution
+      ... more accurate but in a constrained manner". Why: the analyzer read 63 of 270 graded
+      attempts on time and mixed two grading sources on one screen, while written references
+      cover 329 of 333 specs.
+    affects: [practice-site, complexity_gate, fold, tiers]
+
+  - id: fold-unknown-label-queues-dec01
+    date: 2026-12-01
+    summary: >-
+      A complete site attempt whose stated time or space label is not in
+      `export_bigo.COMPLEXITY_POOL` is no longer refused by `fold_attempt.py`: the label is judged
+      like any other and a mismatch becomes the usual cleanup-queue row, so the rep always reaches
+      the tracker. Why: the refusal fired after the site had already shown "saved", stranding the
+      rep in the inbox, and the rating ignores complexity (`rating-ignores-complexity`), so a
+      label the pool lacks (a renamed pool entry, a learner repo on an older engine) must never
+      block it.
+    affects: [fold, complexity_gate]
+
+  - id: site-rating-preselect-dec01
+    date: 2026-12-01
+    summary: >-
+      AMENDS the "logged as given" clause of `practice-site-reps-oct18`: the site pre-selects the
+      comfort rating from facts the page saw during the rep (the solution page opened, the hint
+      shown, runs with a wrong answer, runs that timed out on a large case), using the ordered
+      `practice.rating_rules` (first match wins, none proposes Clean), shows the fact that set it,
+      and the learner can pick any rating; the pick stays the learner's own and is logged as
+      given. A crash-only run is a typing slip and is not counted. The attempt header carries the
+      optional `facts` and `proposed`, and the fold appends `{number, date, facts, proposed,
+      rating}` to `docs/foundations/dsa/mastery/rating_facts.jsonl` so the rules can be tuned
+      against the learner's overrides. No rule reads the code's complexity: a stated bound never
+      lowers a rating (`rating-ignores-complexity`). Owner's call, 2026-12-01.
+    affects: [practice-site, rating, fold]
+
+  - id: grader-pro-tier-dec01
+    date: 2026-12-01
+    summary: >-
+      AMENDS the Oct 20 "no LLM in this phase": a Pro-tier grader exists and reaches nobody yet.
+      The Worker's `POST /practice/grade` (Pro only, behind `GRADER_ENABLED` and a rate limit)
+      sends the learner's passing code, stated bounds and whys, the written reference, the
+      analyzer's labels and the label pool to `claude-opus-5-5` (effort low, a JSON schema, the
+      server-side fallback) and returns each axis's bound for the code plus line-anchored notes on
+      what the why skipped or mis-costed; the analyzer's label overrides the grader's where it has
+      one, and a bound outside the pool is dropped. A login is Pro only through the Worker's
+      `TIERS` KV namespace; everyone, the owner included, is Free (owner, 2026-12-01). The attempt
+      header may carry `graded`, which the fold prefers over the written reference
+      (`practice-free-tier-reference-dec01`). The feature list and status live in the site repo's
+      `TIERS.md`.
+    affects: [practice-site, tiers, complexity_gate, worker]
+
+  - id: prior-solves-placement-dec01
+    date: 2026-12-01
+    summary: >-
+      A learner who solved problems elsewhere lists them in
+      `docs/foundations/dsa/mastery/prior.yml` (`problems: [ints]`, read by
+      `scripts/prior_solves.py`; malformed refuses, naming the entry). A prior solve is a claim,
+      never a tracker row: it earns no streak, counts as no problem or rep, and trips no phantom
+      or intake check. Pending placement is derived, never stored: listed problems in the
+      curriculum with no tracker row. New intake skips them, so it starts at the learner's
+      frontier. The weekly build seats up to `placement_per_week` placement reps (Start glyph 📍,
+      priced as intake, technique-first: the earliest pending problem of each technique with
+      nothing tracked, then curriculum order) only into room left under the ceiling and the row
+      cap, never forced, paused with intake by the unproven-overdue backstop; the fold's first rep
+      mints the row, which ends its pending state. /start and the practice list write the file
+      through the Worker (`/onboard/intake` writes it before `intake.yml`; `POST /prior/save`
+      after onboarding). The tracker summary and gamify show the counts only (owner, 2026-12-01:
+      verify via placement reps).
+    affects: [scheduling, intake, onboarding, gamify, practice-site, worker]

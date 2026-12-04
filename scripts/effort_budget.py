@@ -85,6 +85,9 @@ GLYPH = re.compile(r"[🔴🟡🟢🎓]")
 # fall through to the tracker's comfort, which by pricing time is what the row EARNED
 # from today's rep, not what it cost to start. A 🆕 row must always bill as Blank.
 NEW_GLYPH = "🆕"
+# A 📍 Start cell is a PLACEMENT rep on a prior solve: unseen going in and untracked until
+# its first rep, so it bills Blank exactly like 🆕 (U+1F4CD, one code point, no selector).
+PLACEMENT_GLYPH = "📍"
 # A 🎯 Start cell means the row is a RECOGNITION PROBE on a problem with no tracker row
 # yet -- untracked and never repped, so it must bill Blank the same way an untracked 🆕
 # row does (see price_day_items()). A 🎯 row that IS already tracked is a cold re-ask on
@@ -112,7 +115,7 @@ TECHNIQUE_COMPLEXITY = "complexity"
 # gamify.py, remaining.py and check_schedule_integrity.py import it, so every parser treats
 # the two arrows identically (decision `moves-leave-a-row-oct10`).
 MOVE_ARROWS = "←→"
-_SCHED_ROW_TAGS = f"⚠️🔥🆕🎯🎤⚙️🔤{MOVE_ARROWS}"
+_SCHED_ROW_TAGS = f"⚠️🔥🆕📍🎯🎤⚙️🔤{MOVE_ARROWS}"
 _LEADING_SCHED_TAGS = re.compile(rf"^[{re.escape(_SCHED_ROW_TAGS)}\s]+")
 _LEADING_SCHED_DIGITS = re.compile(r"^\s*(\d+)\b")
 
@@ -170,6 +173,7 @@ def load_config() -> dict:
         # Scheduling keys — must mirror cse.config.yml (same reason as ceiling).
         "max_rows_per_day": 8,
         "intake_per_week": 2,
+        "placement_per_week": 4,
         "intake_pause_overdue_unproven": 8,
         "carry_forward_min_streak": 2,
     }
@@ -538,7 +542,7 @@ def parse_sched_line(line: str) -> dict | None:
     not a problem row (no SCHED_ROW match, a blank separator row, or a markdown rule).
 
     Extracted from parse_schedule_day()'s per-row loop body so schedule_priority.py can
-    read a row (num/start/start_streak/is_new/is_probe/is_mock/is_complexity/done/text) the same
+    read a row (num/start/start_streak/is_new/is_placement/is_probe/is_mock/is_complexity/done/text) the same
     way pricing does, without re-deriving the parse. See parse_schedule_day() for the item
     shape and the START column's rationale.
     """
@@ -574,6 +578,7 @@ def parse_sched_line(line: str) -> dict | None:
         "start_streak": (int(streak_m.group(1)) if streak_m
                          else None if start_glyph == "🟢" else 0),
         "is_new": NEW_GLYPH in (m["c2"] or ""),
+        "is_placement": PLACEMENT_GLYPH in (m["c2"] or ""),
         "is_probe": PROBE_GLYPH in (m["c2"] or ""),
         "is_mock": MOCK_GLYPH in (m["c2"] or ""),
         "is_complexity": is_complexity_technique(m["c5"]),
@@ -799,9 +804,11 @@ def price_day_items(day: dt.date, items: list[dict], rows: list[dict], cfg: dict
             continue
         else:
             tracked = by_num.get(it["num"])
-            # 🆕 OR 🎯 in the Start cell means unseen going in: a first exposure (🆕) or a
-            # recognition probe with nothing tracked yet (🎯) -- see NEW_GLYPH/PROBE_GLYPH.
-            is_intake = it.get("is_new") or it.get("is_probe") or it.get("is_mock")
+            # 🆕, 📍 OR 🎯 in the Start cell means unseen going in: a first exposure (🆕), a
+            # placement rep on a prior solve (📍) or a recognition probe with nothing
+            # tracked yet (🎯) -- see NEW_GLYPH/PLACEMENT_GLYPH/PROBE_GLYPH.
+            is_intake = (it.get("is_new") or it.get("is_placement")
+                         or it.get("is_probe") or it.get("is_mock"))
             if it["start"] and tracked:
                 # START comfort + streak (build time) x difficulty (a stable property).
                 # Attempt count is the familiarity GOING IN: attempts strictly before this

@@ -15,13 +15,14 @@ prints what the coach still applies by hand. See decisions.yml `practice-site-re
 gotchas ledgers; see fold_record.py) and prints each change prefixed `applied: `.
 
 File contract: line 1 is `# po-attempt: {"complete": bool, "rating": null|"clean"|"shaky"|"blank",
-"tests": "<p>/<t>"|null, "complexity": null|{"time", "space", "whyTime", "whySpace"}, "savedAt": ISO};
-a complete header carries all four complexity strings (time/space from export_bigo's COMPLEXITY_POOL).
+"tests": "<p>/<t>"|null, "complexity": null|{"time", "space", "whyTime", "whySpace"}, "savedAt": ISO,
+"graded": optional {"time", "space"} labels from the Pro-tier grader};
+a complete header carries all four complexity strings (any non-empty label; an unknown one is queued).
 Three forms are valid: in progress (`complete` false, rating and complexity null); complete (a
 rating, every test passing, the full complexity); provisional (`complete` true, rating and
 complexity both null, tests "<t>/<t>" with t >= 1). Any other mix is refused.
 The rest is a `class Solution:` holding one method. The fold judges the stated bounds against
-`dashboard/bigo.yml` and prints the verdict (see decisions.yml `practice-site-complexity-oct19`).
+the header's `graded` bounds, else `dashboard/bigo.yml`, and prints the verdict (see decisions.yml `practice-site-complexity-oct19`).
 
 A provisional rep logs its date in the tracker (comfort, streak and next review stay) and strikes
 its schedule row with End `❔`. A later rated fold of the same date, or `--settle`, rates it: the
@@ -87,6 +88,10 @@ Opener = Callable[[str, float], bytes]
 MASTERY_DIR = Path("docs/foundations/dsa/mastery")
 TRACKER_FILE = MASTERY_DIR / "dsa_progress.md"
 COMPLEXITY_FILE = MASTERY_DIR / "complexity_gotchas.md"
+RATING_FACTS_FILE = MASTERY_DIR / "rating_facts.jsonl"
+RATING_FACT_BOOLEANS = ("solutionViewed", "hintShown")
+RATING_FACT_COUNTS = ("wrongRuns", "tooSlowRuns")
+FACTS_WARNING = "WARN: {number} {iso}: header `facts`/`proposed` malformed ({why}); no rating_facts line"
 APPLIED_PREFIX = "applied: "
 COMPLEXITY_KEYS = ("time", "space", "whyTime", "whySpace")
 LABEL_MAX_CHARS = 200
@@ -111,6 +116,10 @@ class AttemptHeader:
     tests: str | None
     saved_at: str
     complexity: dict[str, str] | None = None
+    graded: dict[str, str] | None = None
+    facts: dict[str, bool | int] | None = None
+    proposed: str | None = None
+    facts_problem: str = ""
 
     @property
     def is_provisional(self) -> bool:
@@ -154,10 +163,33 @@ def parse_header(text: str, *, is_coached: bool = False) -> AttemptHeader:
         raise AttemptError(f"tests {tests!r} is not '<passed>/<total>'")
     is_provisional = raw["complete"] and rating is None and raw.get("complexity") is None
     complexity = None if is_provisional else parse_complexity(raw.get("complexity"), raw["complete"])
-    header = AttemptHeader(raw["complete"], rating, tests, str(raw.get("savedAt") or ""), complexity)
+    graded = parse_graded(raw.get("graded"), raw["complete"])
+    facts, proposed, facts_problem = parse_rating_facts(raw.get("facts"), raw.get("proposed"))
+    header = AttemptHeader(raw["complete"], rating, tests, str(raw.get("savedAt") or ""), complexity,
+                           graded, facts, proposed, facts_problem)
     if header.complete:
         require_complete_fields(header, is_coached=is_coached)
     return header
+
+
+def parse_rating_facts(facts: object, proposed: object) -> tuple[dict | None, str | None, str]:
+    """(facts, proposed, problem) from the optional `facts` and `proposed` header keys. Both absent
+    is (None, None, ""); a malformed or lone key is (None, None, <why>). Never raises: a rep is never
+    refused over facts."""
+    if facts is None and proposed is None:
+        return None, None, ""
+    if not isinstance(facts, dict) or proposed is None:
+        return None, None, "needs both `facts` (an object) and `proposed`"
+    if proposed not in RATING_EMOJI:
+        return None, None, f"unknown proposed {proposed!r}"
+    if set(facts) != {*RATING_FACT_BOOLEANS, *RATING_FACT_COUNTS}:
+        return None, None, "`facts` keys differ from the contract"
+    if not all(isinstance(facts[k], bool) for k in RATING_FACT_BOOLEANS):
+        return None, None, "a boolean fact is not a boolean"
+    is_count = lambda v: isinstance(v, int) and not isinstance(v, bool) and v >= 0  # noqa: E731
+    if not all(is_count(facts[k]) for k in RATING_FACT_COUNTS):
+        return None, None, "a count fact is not an integer >= 0"
+    return {k: facts[k] for k in (*RATING_FACT_BOOLEANS, *RATING_FACT_COUNTS)}, proposed, ""
 
 
 def parse_complexity(raw: object, is_complete: bool) -> dict[str, str] | None:
@@ -173,10 +205,24 @@ def parse_complexity(raw: object, is_complete: bool) -> dict[str, str] | None:
             raise AttemptError(f"complexity.{key} must be a non-empty string")
         if len(value) > COMPLEXITY_MAX_CHARS[key]:
             raise AttemptError(f"complexity.{key} is over {COMPLEXITY_MAX_CHARS[key]} characters")
-    for key in ("time", "space"):
-        if raw[key] not in export_bigo.COMPLEXITY_POOL:
-            raise AttemptError(f"complexity.{key} {raw[key]!r} is not a known complexity label")
     return {key: raw[key] for key in COMPLEXITY_KEYS}
+
+
+def parse_graded(raw: object, is_complete: bool) -> dict[str, str] | None:
+    """The validated optional `graded` object ({time, space} labels from the Pro-tier grader) of a
+    complete header; None when absent or null (or the header is in progress). Raises AttemptError
+    naming `graded`."""
+    if raw is None or not is_complete:
+        return None
+    if not isinstance(raw, dict) or set(raw) != set(AXES):
+        raise AttemptError(f"`graded` needs exactly {list(AXES)}")
+    for key in AXES:
+        value = raw[key]
+        if not isinstance(value, str) or not value.strip():
+            raise AttemptError(f"graded.{key} must be a non-empty string")
+        if len(value) > COMPLEXITY_MAX_CHARS[key]:
+            raise AttemptError(f"graded.{key} is over {COMPLEXITY_MAX_CHARS[key]} characters")
+    return {key: raw[key] for key in AXES}
 
 
 def require_complete_fields(header: AttemptHeader, *, is_coached: bool = False) -> None:
@@ -421,31 +467,44 @@ def queue_row(title: str, cell: str, iso: str) -> str:
     return f"{QUEUE_PREFIX}| {title} | {cell} | {iso} | |"
 
 
-def mismatch_cell(stated: dict[str, str], reference: tuple[str, str]) -> str:
+AXES = ("time", "space")
+SOURCE_GRADER = "grader"
+REFERENCE_SOURCE_NOTE = "bigo.yml"
+
+
+def source_note(is_graded: bool) -> str:
+    """Where the bound came from: the Pro-tier grader, else the written reference (`bigo.yml`)."""
+    return SOURCE_GRADER if is_graded else REFERENCE_SOURCE_NOTE
+
+
+def mismatch_cell(stated: dict[str, str], reference: tuple[str, str], note: str = REFERENCE_SOURCE_NOTE) -> str:
     wrong = [(dim, stated[dim], ref, stated[f"why{dim.capitalize()}"])
-             for dim, ref in zip(("time", "space"), reference) if stated[dim] != ref]
+             for dim, ref in zip(AXES, reference) if stated[dim] != ref]
     verify = "Verify against the learner's code cold"
     if len(wrong) == 1:
         dim, said, ref, why = wrong[0]
-        return f'**{dim}**: said {said}, reference {ref} (bigo.yml); why: "{why}". {verify}'
+        return f'**{dim}**: said {said}, reference {ref} ({note}); why: "{why}". {verify}'
     (_, t_said, t_ref, t_why), (_, s_said, s_ref, s_why) = wrong
     return (f"**time + space**: time said {t_said}, reference {t_ref}; space said {s_said}, "
-            f'reference {s_ref} (bigo.yml); why: "{t_why}" / "{s_why}". {verify}')
+            f'reference {s_ref} ({note}); why: "{t_why}" / "{s_why}". {verify}')
 
 
 def complexity_lines(title: str, number: str, stated: dict[str, str], iso: str,
                      manifest: Path = BIGO_MANIFEST, *, url: str = "",
-                     opener: Opener | None = None) -> list[str]:
-    """The fold's complexity verdict: a satisfied-gate line on a match, else one queue row."""
-    reference = reference_bounds(number, manifest, url, opener)
+                     opener: Opener | None = None, graded: dict[str, str] | None = None) -> list[str]:
+    """The fold's complexity verdict: a satisfied-gate line on a match, else one queue row. The stated
+    labels are judged against the Pro-tier grader's `graded` bounds when given, else the written
+    reference; the analyzer never decides."""
+    bounds = (graded["time"], graded["space"]) if graded else reference_bounds(number, manifest, url, opener)
     pair = (stated["time"], stated["space"])
-    if reference is None:
+    if bounds is None:
         cell = (f"**time + space**: stated {pair[0]}/{pair[1]} with why; "
                 f"no reference bound in bigo.yml. Verify cold")
         return [queue_row(title, cell, iso)]
-    if pair == reference:
-        return [f"complexity: stated {pair[0]}/{pair[1]}, matches bigo.yml; gate satisfied"]
-    return [queue_row(title, mismatch_cell(stated, reference), iso)]
+    note = source_note(graded is not None)
+    if pair == bounds:
+        return [f"complexity: stated {pair[0]}/{pair[1]}, matches {note}; gate satisfied"]
+    return [queue_row(title, mismatch_cell(stated, bounds, note), iso)]
 
 
 @dataclass(frozen=True)
@@ -463,6 +522,8 @@ class FoldReport:
     is_provisional: bool = False
     is_settle: bool = False
     is_duplicate: bool = False
+    rating_fact: str = ""
+    facts_warning: str = ""
 
 
 def humanized(name: str) -> str:
@@ -562,7 +623,8 @@ def fold_file(repo: Path, attempt_path: Path, reference_url: str = "", *, is_coa
         source = src.read_text(encoding="utf-8")
         title = solution_title(source, number, src.resolve().stem)
         verdict = [] if header.is_provisional else complexity_lines(
-            title, number, header.complexity, iso, repo / BIGO_MANIFEST, url=reference_url)
+            title, number, header.complexity, iso, repo / BIGO_MANIFEST, url=reference_url,
+            graded=header.graded)
         folded = fold_into_source(source, method, date, iso, is_settle=is_settle)
         warnings, renames = write_merged(src, folded, date)
         removed = remove_problem_files(inbox, number, date)
@@ -570,7 +632,29 @@ def fold_file(repo: Path, attempt_path: Path, reference_url: str = "", *, is_coa
     lines = [rep_line(number, header, iso), *verdict]
     return FoldReport(solution, removed, tuple(lines), tuple(warnings + renames), number, title,
                       header.rating or "", iso, queue_rows_of(verdict), scaffold_note,
-                      header.is_provisional, is_settle)
+                      header.is_provisional, is_settle, rating_fact=rating_fact_line(number, iso, header),
+                      facts_warning=facts_warning(number, iso, header))
+
+
+def rating_fact_line(number: str, iso: str, header: AttemptHeader) -> str:
+    """The `rating_facts.jsonl` line for a rated rep whose header carried well-formed facts, else ""."""
+    if header.facts is None or header.rating is None:
+        return ""
+    return json.dumps({"number": int(number), "date": iso, "facts": header.facts,
+                       "proposed": header.proposed, "rating": header.rating})
+
+
+def facts_warning(number: str, iso: str, header: AttemptHeader) -> str:
+    return FACTS_WARNING.format(number=number, iso=iso, why=header.facts_problem) \
+        if header.facts_problem else ""
+
+
+def append_rating_fact(repo: Path, line: str) -> None:
+    """Append one ledger line (LF) to rating_facts.jsonl, creating the file and folder if missing."""
+    path = repo / RATING_FACTS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8", newline="\n") as ledger:
+        ledger.write(line + "\n")
 
 
 def queue_rows_of(verdict: list[str]) -> tuple[str, ...]:
@@ -708,7 +792,9 @@ def apply_record(repo: Path, report: FoldReport) -> list[str]:
         write_doc(schedule, out.schedule)
     if forward is not None:
         write_doc(*forward)
-    notes = [report.scaffold_note] if report.scaffold_note else []
+    if report.rating_fact:
+        append_rating_fact(repo, report.rating_fact)
+    notes =[report.scaffold_note] if report.scaffold_note else []
     return [f"{APPLIED_PREFIX}{line}" for line in (*notes, *out.lines)]
 
 
@@ -756,7 +842,7 @@ def ledger_and_schedule_paths(repo: Path, day: date) -> tuple[Path, ...]:
     with working_dir(repo):
         import effort_budget
         schedules = {effort_budget.find_schedule(day), *effort_budget.SCHEDULES.glob("*_schedule.md")}
-    ledgers = [repo / rel for rel in (TRACKER_FILE, COMPLEXITY_FILE)]
+    ledgers = [repo / rel for rel in (TRACKER_FILE, COMPLEXITY_FILE, RATING_FACTS_FILE)]
     week_files = sorted((p for p in schedules if p is not None), key=str)
     return (*ledgers, *week_files)
 
@@ -817,6 +903,8 @@ def fold_candidates(candidates: list[InboxFile], listing: tuple[InboxFile, ...])
             print(f"duplicate: {report.number} {report.iso}")
             continue
         print(f"folded: {report.number} {folded_glyph(report)} {report.iso}")
+        if report.facts_warning:
+            print(report.facts_warning, file=sys.stderr)
         for line in applied:
             print(line, file=sys.stderr)
     return refused
@@ -900,6 +988,8 @@ def main(argv: list[str] | None = None) -> int:
     for note in report.notes:
         print(note)
     print("\n".join(report.lines))
+    if report.facts_warning:
+        print(report.facts_warning)
     if args.apply:
         print("\n".join(apply_record(REPO, report)))
     return 0

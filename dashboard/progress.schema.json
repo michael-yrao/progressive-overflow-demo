@@ -173,6 +173,16 @@
       "type": "number",
       "description": "cse.config.yml's gamification.on_schedule_target: the fraction of active rows expected not overdue."
     },
+    "prior": {
+      "type": "object",
+      "description": "Prior solves listed in prior.yml and how many curriculum ones still wait for a placement rep; never counted in totals.",
+      "required": ["listed", "pending"],
+      "additionalProperties": false,
+      "properties": {
+        "listed": { "type": "integer", "minimum": 0 },
+        "pending": { "type": "integer", "minimum": 0 }
+      }
+    },
     "probes": {
       "type": ["object", "null"],
       "description": "The dsa/probes/README.md Probe log — cold, label-stripped, disposable recognition reps. A clean 🟢 probe creates NO tracker row (see the README), so this is the ONLY place it's counted; backs the Recognition tab. null when no Probe log table was found. Present in BOTH progress.json and progress-summary.json (~1 row/week, small either way).",
@@ -354,12 +364,12 @@
         "lcNumber": { "type": ["integer", "null"], "description": "Read via eb.SCHED_NUM first (the same parse effort_budget.py prices with); if that finds no `[`/`**` before the number (by design, mirrors effort_budget.py — e.g. a bare-number 🆕 intake row), falls back to a leading-digits match on the tag-stripped, link-unwrapped title. null only when neither finds a number." },
         "title": { "type": "string" },
         "technique": { "type": ["string", "null"] },
-        "startComfort": { "type": ["string", "null"], "enum": ["🔴", "🟡", "🟢", "🎓", null], "description": "The comfort glyph as written at the weekly build (col S) — null for a 🆕/🎯/🎤-tagged row, which carries no prior comfort." },
+        "startComfort": { "type": ["string", "null"], "enum": ["🔴", "🟡", "🟢", "🎓", null], "description": "The comfort glyph as written at the weekly build (col S) — null for a 🆕/📍/🎯/🎤-tagged row, which carries no prior comfort." },
         "startNote": { "type": ["string", "null"], "maxLength": 16, "description": "The S cell's note after its glyph (same normalisation as endNote): s0, s1, s2, prov. null when the cell has no glyph or nothing after it." },
         "difficulty": { "type": ["string", "null"], "enum": ["Easy", "Medium", "Hard", null], "description": "Joined from the tracker's Difficulty column by lcNumber (the schedule file itself has no difficulty column) — null when the number isn't in dsa_progress.md yet (e.g. a 🆕 intake row)." },
         "url": { "type": ["string", "null"], "description": "Prefers the row's own `[LC](...)`/`[NC](...)` link straight off the Problem cell; falls back to the tracker join by lcNumber (problem_urls()) — the site's own AlgorithmMeta.id is a shortened route slug, not the LC slug, so it cannot build this link itself. null when neither source has one." },
-        "tags": { "type": "array", "items": { "type": "string" }, "description": "Build-time tags read off the row's leading glyphs: ⚠️→protected, 🔥→backfill, 🆕→new, 🎯→probe, 🎤→mock, ⚙️→variant, 🔤→primer, →→moved." },
-        "kind": { "type": "string", "enum": ["rep", "new", "probe", "mock", "complexity", "primer"], "description": "complexity when the Technique cell is 'Complexity' (checked before any tag, since a complexity re-ask row is also 🎯-tagged); else mock/new/primer/probe from the row's tags; else rep." },
+        "tags": { "type": "array", "items": { "type": "string" }, "description": "Build-time tags read off the row's leading glyphs: ⚠️→protected, 🔥→backfill, 🆕→new, 📍→placement, 🎯→probe, 🎤→mock, ⚙️→variant, 🔤→primer, →→moved." },
+        "kind": { "type": "string", "enum": ["rep", "new", "placement", "probe", "mock", "complexity", "primer"], "description": "complexity when the Technique cell is 'Complexity' (checked before any tag, since a complexity re-ask row is also 🎯-tagged); else mock/new/placement/primer/probe from the row's tags; else rep." },
         "done": { "type": "boolean", "description": "True when the row is struck through (`~~...~~`) in the source table." },
         "endComfort": { "type": ["string", "null"], "enum": ["🔴", "🟡", "🟢", "🎓", null], "description": "The comfort glyph as written at the END of the rep (col E) — the E cell is usually blank until the row is done, so this is usually null until then, but it is read off the cell's own content and never falls back to startComfort: a done row whose E cell carries no glyph still reads null, so the board shows only what was actually earned." },
         "endNote": { "type": ["string", "null"], "maxLength": 16, "description": "The E cell's free-form note after its glyph, stripped/collapsed/lowercased — vocabulary seen in real weeks: s0, s1, s2, prov, dropped. Only ever set when endComfort is non-null; null otherwise, even if the raw cell had trailing text. When the E cell carries only a 🟢 glyph, the note is derived from the tracker's streak when the row is the problem's latest rep, else from the start (🔴 → s0; 🟡 → s1; 🟢 s0/prov → s1; 🟢 s1/s2 → s2)." },

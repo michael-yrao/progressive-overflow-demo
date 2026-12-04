@@ -78,8 +78,11 @@ class FoldAttemptTests(unittest.TestCase):
             ("complete, failing tests", attempt_text(tests="4/5"), False, "not all passing"),
             ("complete, no rating", attempt_text(rating=None), False, "no rating"),
             ("complete, no complexity", attempt_text(complexity=None), False, "needs exactly"),
-            ("complete, unknown label", attempt_text(complexity={**COMPLEXITY, "time": "O(banana)"}), False,
-             r"complexity\.time .* not a known"),
+            ("complete, unknown label", attempt_text(complexity={**COMPLEXITY, "time": "O(banana)"}), False, None),
+            ("complete, valid graded", attempt_text(graded={"time": "O(n)", "space": "O(1)"}), False, None),
+            ("complete, graded missing a key", attempt_text(graded={"time": "O(n)"}), False, "graded"),
+            ("complete, graded with an empty string", attempt_text(graded={"time": "O(n)", "space": ""}),
+             False, "graded"),
             ("provisional", attempt_text(rating=None, complexity=None), False, None),
             ("provisional, failing tests", attempt_text(rating=None, complexity=None, tests="4/5"), False,
              "not all passing"),
@@ -129,6 +132,30 @@ class FoldAttemptTests(unittest.TestCase):
             with self.subTest(label):
                 self.assertEqual(
                     fold_attempt.complexity_lines("T", number, stated, ISO, manifest), expected)
+
+    def test_complexity_lines_source(self):
+        manifest = self.repo.root / fold_attempt.BIGO_MANIFEST
+        queue = "complexity queue row (add to complexity_gotchas.md cleanup queue): | T | "
+        verify = "Verify against the learner's code cold | 2026-10-18 | |"
+        quadratic = {**COMPLEXITY, "time": "O(n²)", "space": "O(n)"}
+        banana = {**COMPLEXITY, "time": "O(banana)"}
+        graded_quadratic = {"time": "O(n²)", "space": "O(n)"}
+        cases = [
+            ("graded equals stated", quadratic, graded_quadratic,
+             ["complexity: stated O(n²)/O(n), matches grader; gate satisfied"]),
+            ("graded differs from stated", COMPLEXITY, graded_quadratic,
+             [queue + '**time + space**: time said O(n), reference O(n²); space said O(1), reference O(n) '
+              '(grader); why: "one pass" / "no extra storage". ' + verify]),
+            ("graded absent: the reference", quadratic, None,
+             [queue + '**time + space**: time said O(n²), reference O(n); space said O(n), reference O(1) '
+              '(bigo.yml); why: "one pass" / "no extra storage". ' + verify]),
+            ("unknown stated label is queued", banana, None,
+             [queue + '**time**: said O(banana), reference O(n) (bigo.yml); why: "one pass". ' + verify]),
+        ]
+        for label, stated, graded, expected in cases:
+            with self.subTest(label):
+                self.assertEqual(
+                    fold_attempt.complexity_lines("T", "7", stated, ISO, manifest, graded=graded), expected)
 
     def test_reference_bounds_remote(self):
         manifest = self.repo.root / fold_attempt.BIGO_MANIFEST
@@ -368,6 +395,31 @@ class FoldAttemptTests(unittest.TestCase):
                 self.setUp()
                 self.seed_world()
                 scenario()
+
+    def test_rating_facts_ledger(self):
+        facts = {"solutionViewed": False, "hintShown": True, "wrongRuns": 1, "tooSlowRuns": 0}
+        well_formed = attempt_text(facts=facts, proposed="shaky")
+        refused = well_formed.replace("class Solution:", "def helper():\n    pass\n\nclass Solution:")
+        prior = '{"number": 3}\n'
+        expected_line = {"number": 7, "date": ISO, "facts": facts, "proposed": "shaky", "rating": "clean"}
+        cases = [
+            ("well formed: one line with the final rating", well_formed, [expected_line], False),
+            ("malformed facts: no line, one WARN, rep folded",
+             attempt_text(facts={**facts, "wrongRuns": -1}, proposed="shaky"), [], True),
+            ("no facts: no line", attempt_text(), [], False),
+            ("refused attempt: ledger unchanged", refused, [], False),
+        ]
+        for label, text, new_lines, is_warned in cases:
+            with self.subTest(label):
+                self.setUp()
+                self.seed_world()
+                ledger = self.repo.write(self.repo.root / fold_attempt.RATING_FACTS_FILE, prior)
+                self.repo.inbox(DATE, text)
+                _, out, err = self.run_in_world()
+                self.assertEqual(ledger.read_text(encoding="utf-8"),
+                                 prior + "".join(json.dumps(line) + "\n" for line in new_lines))
+                self.assertEqual(err.count("WARN:"), int(is_warned))
+                self.assertEqual(f"folded: 7 🟢 {ISO}" in out, text is not refused)
 
     def test_scaffold_text(self):
         root = Path("solutions")

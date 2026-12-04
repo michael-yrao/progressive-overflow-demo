@@ -386,7 +386,7 @@ def _scan_week(path: Path, week_start: dt.date, index: dict[str, dict[int, str]]
 # The legend's tag glyphs (see any schedule file's "Tags:" line) — stripped from a title's
 # front so the dashboard shows the problem name, not the build-time tag. → is a real arrow,
 # not emoji, but it prefixes a moved row the same way, so it's in the same strip set.
-_SCHEDULE_TAGS = f"⚠️🔥🆕🎯🎤⚙️🔤{eb.MOVE_ARROWS}"
+_SCHEDULE_TAGS = f"⚠️🔥🆕📍🎯🎤⚙️🔤{eb.MOVE_ARROWS}"
 _LEADING_TAGS = re.compile(rf"^[{re.escape(_SCHEDULE_TAGS)}\s]+")
 _LEADING_NUM = re.compile(r"^\d+\.?\s*")
 DAY_LABEL = re.compile(r"units\s*—\s*(?P<label>[^|]+)")
@@ -399,6 +399,7 @@ DAY_LABEL = re.compile(r"units\s*—\s*(?P<label>[^|]+)")
 TAG_PROTECTED = "protected"
 TAG_BACKFILL = "backfill"
 TAG_NEW = "new"
+TAG_PLACEMENT = "placement"
 TAG_PROBE = "probe"
 TAG_VARIANT = "variant"
 TAG_PRIMER = "primer"
@@ -408,6 +409,7 @@ TAG_BY_GLYPH = {
     "⚠️": TAG_PROTECTED,
     "🔥": TAG_BACKFILL,
     "🆕": TAG_NEW,
+    "📍": TAG_PLACEMENT,
     "🎯": TAG_PROBE,
     "🎤": TAG_MOCK,
     "⚙️": TAG_VARIANT,
@@ -427,9 +429,10 @@ PULLED_IN_ARROW = "←"
 
 KIND_REP = "rep"
 KIND_COMPLEXITY = "complexity"
-# KIND_NEW/KIND_PRIMER/KIND_PROBE deliberately don't exist: those three `kind` values are
-# always exactly the TAG_NEW/TAG_PRIMER/TAG_PROBE tag word, so reusing the tag constant
-# keeps the two in lockstep instead of two literals that could drift apart.
+# KIND_NEW/KIND_PLACEMENT/KIND_PRIMER/KIND_PROBE deliberately don't exist: those four `kind`
+# values are always exactly the TAG_NEW/TAG_PLACEMENT/TAG_PRIMER/TAG_PROBE tag word, so
+# reusing the tag constant keeps the two in lockstep instead of two literals that could
+# drift apart.
 
 
 def _leading_tags(cell: str) -> list[str]:
@@ -469,7 +472,7 @@ def _is_pulled_in(cell: str, deferred_to: str | None) -> bool:
 
 
 def _schedule_item_kind(technique: str | None, tags: list[str]) -> str:
-    """rep|new|probe|mock|complexity|primer for one schedule item.
+    """rep|new|placement|probe|mock|complexity|primer for one schedule item.
 
     `complexity` is checked BEFORE any tag: the Sunday complexity re-ask rows are both
     🎯-tagged (they're still a cold-call-style probe) AND carry `Complexity` in the
@@ -483,6 +486,8 @@ def _schedule_item_kind(technique: str | None, tags: list[str]) -> str:
         return TAG_MOCK
     if TAG_NEW in tags:
         return TAG_NEW
+    if TAG_PLACEMENT in tags:
+        return TAG_PLACEMENT
     if TAG_PRIMER in tags:
         return TAG_PRIMER
     if TAG_PROBE in tags:
@@ -1639,6 +1644,26 @@ def week_facts(history_weeks: list[dict]) -> dict:
             "weeks": history_weeks[-SUMMARY_RECENT_WEEKS:]}
 
 
+def prior_counts(rows: list[dict], warnings: list[str]) -> dict | None:
+    """`{"listed": P, "pending": Q}` for prior.yml, or None when nothing is listed. Fail-soft
+    like load_technique_entries(): a missing PyYAML or a malformed file is one warning."""
+    try:
+        import prior_solves  # noqa: PLC0415
+        prior = prior_solves.load(REPO / prior_solves.PRIOR_PATH)
+        if not prior:
+            return None
+        import curriculum  # noqa: PLC0415
+        listed, pending = prior_solves.counts(
+            prior, curriculum.intake_order(), {int(row["num"]) for row in rows})
+    except ImportError:
+        warnings.append("PyYAML not installed — prior solves omitted.")
+        return None
+    except prior_solves.PriorError as exc:
+        warnings.append(f"{prior_solves.PRIOR_PATH}: {exc} — prior solves omitted.")
+        return None
+    return {"listed": listed, "pending": pending} if listed > 0 else None
+
+
 def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
     """Return (payload, warnings). `today` only stamps `generatedAt`: every other field is
     a function of the repo. A missing/partial optional input becomes a warning (stderr,
@@ -1723,6 +1748,9 @@ def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
         "sessionRolloverHour": session_date.rollover_hour(),
         "onScheduleTarget": float(cfg["on_schedule_target"]),
     }
+    prior = prior_counts(rows, warnings)
+    if prior is not None:
+        stats["prior"] = prior
     stats["badges"] = compute_badges(stats, problems, cfg)
     stats["problems"] = problems
     return stats, warnings

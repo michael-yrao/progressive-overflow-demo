@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ast
 import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -135,6 +136,53 @@ class RestoreStashTests(unittest.TestCase):
                 self.assertEqual(len(renames), case["renamed"])
                 if case.get("unique"):
                     self.assertEqual(restore_history.duplicate_top_level_names(restored), [])
+
+
+class DropBlankStubTests(unittest.TestCase):
+    """drop_blank_stub(): only a blank stub whose stash is verbatim in HEAD is dropped.
+
+    Real temp git repos; the checkout under test is never touched.
+    """
+    GIT_ID = ["-c", "user.name=t", "-c", "user.email=t@t"]
+    HEAD_FILE = f"{HEADER}\n\nclass Solution:\n{PRIOR}"
+
+    def _git(self, repo: Path, *args: str) -> None:
+        subprocess.run(["git", *self.GIT_ID, *args], cwd=repo, check=True, capture_output=True)
+
+    def test_drop_table(self):
+        cases = [
+            # name, local attempt body, stash written, stash text, HEAD file text, dropped
+            ("blank stub, stash in HEAD", "        pass", True, PRIOR, self.HEAD_FILE, True),
+            ("attempted stub", "        return n", True, PRIOR, self.HEAD_FILE, False),
+            ("stash not in HEAD", "        pass", True, "    def other(self):\n        return 0\n",
+             self.HEAD_FILE, False),
+            ("no stash file", "        pass", False, PRIOR, self.HEAD_FILE, False),
+        ]
+        for name, body, has_stash, stash_text, head_text, dropped in cases:
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                repo = Path(tmp)
+                source = repo / "dsa" / "leetcode" / "demo" / "7_demo_problem.py"
+                stash = repo / "dsa" / "leetcode" / ".history" / "7_demo_problem.txt"
+                source.parent.mkdir(parents=True)
+                stash.parent.mkdir(parents=True)
+                source.write_text(head_text, encoding="utf-8", newline="\n")
+                if has_stash:
+                    stash.write_text(stash_text, encoding="utf-8", newline="\n")
+                self._git(repo, "init", "-q")
+                self._git(repo, "add", "-A")
+                self._git(repo, "commit", "-q", "-m", "head")
+                local = _source(body)
+                source.write_text(local, encoding="utf-8", newline="\n")
+
+                result, line = restore_history.drop_blank_stub(source)
+
+                self.assertEqual(result, dropped, line)
+                if dropped:
+                    self.assertEqual(source.read_text(encoding="utf-8"), head_text)
+                    self.assertFalse(stash.exists())
+                else:
+                    self.assertEqual(source.read_text(encoding="utf-8"), local)
+                    self.assertEqual(stash.exists(), has_stash)
 
 
 if __name__ == "__main__":

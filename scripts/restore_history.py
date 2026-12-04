@@ -9,6 +9,13 @@ history exactly as it was before the extract.
     python scripts/restore_history.py --date 20260713 # a specific session
     python scripts/restore_history.py --all           # restore every stash, unconditionally
     python scripts/restore_history.py --dry-run       # report, change nothing
+    python scripts/restore_history.py --drop-blank PATH...  # drop blank stubs already folded upstream
+
+**--drop-blank.** A scaffolded stub that was never attempted locally, whose rep was then done on
+the site and folded into the same file upstream, would block the next pull (the stub and the fold
+both change the file). Such a file is reset to HEAD and its stash deleted, but only when its newest
+dated attempt has no body, its stash exists, and the stash text sits verbatim in `git show HEAD:<file>`
+(nothing is lost). Anything else is kept with a one-line reason; only the named files are touched.
 
 **A file is only restored once its dated attempt has a real body.** A retry that was
 scaffolded but never attempted still has `pass` under today's stub — pasting the prior
@@ -26,12 +33,15 @@ import argparse
 import ast
 import io
 import re
+import subprocess
 import tokenize
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import session_date
 from new_problem import (
     BLOCK_SEPARATOR,
+    HISTORY_DIRNAME,
     REGION_HEAD,
     history_dir,
     module_level_insert_at,
@@ -298,8 +308,65 @@ def strip_legacy_region(path: Path, stamp: str | None, dry_run: bool,
     return None
 
 
+GIT_TIMEOUT_SECONDS = 20
+GitRunner = Callable[[Sequence[str], Path], "subprocess.CompletedProcess[str]"]
+
+
+def run_git(args: Sequence[str], cwd: Path) -> "subprocess.CompletedProcess[str]":
+    """Run `git <args>` in `cwd`, bounded by GIT_TIMEOUT_SECONDS; the caller reads returncode."""
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
+                          encoding="utf-8", timeout=GIT_TIMEOUT_SECONDS, check=False)
+
+
+def _normalized(text: str) -> str:
+    return text.replace("\r\n", "\n").strip()
+
+
+def _kept(path: Path, reason: str) -> tuple[bool, str]:
+    return False, f"Kept {path} ({reason})"
+
+
+def drop_blank_stub(path: Path, git: GitRunner = run_git) -> tuple[bool, str]:
+    """Reset `path` to HEAD and delete its stash when the stub is blank and already in HEAD.
+
+    Returns (dropped, one report line). Every condition that fails keeps the file and names
+    itself in the line; a git failure or timeout keeps it too.
+    """
+    if not path.is_file():
+        return _kept(path, "no such file")
+    text = path.read_text(encoding="utf-8")
+    stamps = DATED_DEF_OR_CLASS.findall(text)
+    if not stamps:
+        return _kept(path, "no dated attempt stub")
+    stamp = max(stamps)
+    if attempt_has_body(text.splitlines(), stamp):
+        return _kept(path, f"attempt {stamp} has a body")
+    stash = path.parent.parent / HISTORY_DIRNAME / f"{path.stem}.txt"
+    if not stash.is_file():
+        return _kept(path, "no stash")
+    stash_text = _normalized(stash.read_text(encoding="utf-8"))
+    try:
+        shown = git(["show", f"HEAD:./{path.name}"], path.parent)
+        if shown.returncode != 0:
+            return _kept(path, "not in HEAD")
+        if not stash_text or stash_text not in _normalized(shown.stdout):
+            return _kept(path, "stash text not found verbatim in HEAD")
+        checkout = git(["checkout", "HEAD", "--", path.name], path.parent)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return _kept(path, f"git failed: {exc.__class__.__name__}")
+    if checkout.returncode != 0:
+        return _kept(path, "git checkout failed")
+    stash.unlink()
+    if not any(stash.parent.iterdir()):
+        stash.parent.rmdir()
+    return True, f"Dropped {path} (blank stub; its stash is already in HEAD)"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--drop-blank", nargs="+", metavar="PATH", default=None,
+                    help="drop each named solution file whose stub is blank and whose stash "
+                         "is already in HEAD (reset to HEAD, delete the stash); touches nothing else")
     ap.add_argument("--date", default=None,
                     help="session datestamp (YYYYMMDD); default = auto-detect from the "
                          "stashed files' newest dated attempt (correct across midnight), "
@@ -309,6 +376,11 @@ def main() -> None:
                          "an un-attempted one — for reconciling old files, not session end")
     ap.add_argument("--dry-run", action="store_true", help="report only")
     args = ap.parse_args()
+
+    if args.drop_blank is not None:
+        for target in args.drop_blank:
+            print(drop_blank_stub(Path(target))[1])
+        return
 
     # Explicit --date wins; else the stubs' own newest dated attempt (it survives a
     # close-out that runs after the rollover hour); else the session date.

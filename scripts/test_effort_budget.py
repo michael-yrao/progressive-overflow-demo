@@ -79,6 +79,25 @@ class DayHeaderFiguresTests(unittest.TestCase):
                 self.assertEqual(eb.day_header_figures([line], day), expected)
 
 
+class PlacementPricingTests(unittest.TestCase):
+    """A 📍 row bills Blank like 🆕, tracked or not (90001 is named nowhere, so an untracked
+    row is the guessed Medium)."""
+
+    def test_placement_row_bills_blank(self):
+        line = "| 📍 [90001 T](x) | 📍 |  |  |  |"
+        tracked = {"num": "90001", "diff": "Hard", "comfort": "🟢", "streak": 0,
+                   "reps": "2026-12-02", "title": "T", "due": "2026-12-30"}
+        cases = [
+            ("untracked", [], eb.price("🔴", 0, "Medium", 0, _CFG)),
+            ("tracked by the fold after a clean first rep", [tracked],
+             eb.price("🔴", 0, "Hard", 0, _CFG)),
+        ]
+        for name, rows, expected in cases:
+            with self.subTest(name), contextlib.redirect_stdout(io.StringIO()):
+                built = eb.price_day_items(_TODAY, [eb.parse_sched_line(line)], rows, _CFG)["built"]
+                self.assertEqual(built, expected)
+
+
 class DeferralWarningTests(unittest.TestCase):
     def test_unreadable_deferral_warns_and_reads_as_not_deferred(self):
         cases = [

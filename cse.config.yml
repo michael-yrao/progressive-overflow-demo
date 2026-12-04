@@ -75,6 +75,7 @@ effort_budget:
   floor_min: 3.0          # "always do something" minimum, under the advisory ceil(demand)
   max_rows_per_day: 8     # row cap: every day-block row except Complexity-technique rows; struck rows count
   intake_per_week: 2      # 🆕 rows the weekly build seats (🎤 mock / 🎯 probe are not intake); lower it for a lighter stretch
+  placement_per_week: 4   # 📍 placement reps the weekly build seats from docs/foundations/dsa/mastery/prior.yml, only into room left under ceiling and max_rows_per_day; the rest carry to the next build
   intake_pause_overdue_unproven: 8   # overdue unproven rows at which the next build seats no 🆕
   carry_forward_min_streak: 2        # a 🟢 row may be carried past its week only at this streak or above (🎓 always)
   # SD is OFF-BOARD and UNPRICED: a mock takes the evening, not the DSA effort ceiling, so it

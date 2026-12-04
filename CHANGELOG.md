@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.16.0 — 2026-12-03
+
+- The fold grades a site rep's stated complexity against the grader's bound or the written
+  reference in `bigo.yml`, never against the analyzer.
+- A complexity label the pool does not know is queued for cleanup instead of refusing the rep.
+- The fold logs what the site saw during each rep (solution viewed, hint shown, wrong and
+  too-slow runs), the rating it proposed and the rating you picked to
+  `docs/foundations/dsa/mastery/rating_facts.jsonl`.
+- Problems you already solved elsewhere go in `docs/foundations/dsa/mastery/prior.yml`
+  (`scripts/prior_solves.py`). New intake skips them, and the weekly build seats up to
+  `placement_per_week` 📍 placement reps for them.
+- `restore_history.py --drop-blank PATH...` drops a blank scaffold stub whose rep was already
+  folded upstream.
+
 ## v0.15.0 — 2026-11-30
 
 - The dashboard files no longer depend on the day they were generated. `progress.json` and

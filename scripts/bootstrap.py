@@ -43,6 +43,8 @@ try:
 except ImportError:  # pragma: no cover
     raise SystemExit("bootstrap needs PyYAML for one-time setup: pip install pyyaml")
 
+import prior_solves  # imports yaml, so it follows the PyYAML check above
+
 ROOT = Path(__file__).resolve().parents[1]
 MILESTONE = ROOT / "curriculum" / "dsa" / "milestone.yml"
 DSA_TRACKER = ROOT / "docs/foundations/dsa/mastery/dsa_progress.md"
@@ -400,8 +402,23 @@ def install_hook() -> None:
         print(f"  (could not set up git automatically: {e})")
 
 
+def load_prior() -> frozenset[int]:
+    try:
+        return prior_solves.load(ROOT / prior_solves.PRIOR_PATH)
+    except prior_solves.PriorError as exc:
+        raise SystemExit(f"bootstrap: prior: {exc}") from exc
+
+
+def first_up(roadmap: list[dict], prior: frozenset[int]) -> dict:
+    """The first roadmap problem (phase order, then problem order) that is not a prior solve;
+    the very first problem when every one is."""
+    problems = (problem for phase in roadmap for problem in phase["problems"])
+    return next((p for p in problems if p["number"] not in prior), roadmap[0]["problems"][0])
+
+
 def main() -> None:
     args = parse_args()
+    prior = load_prior()
     is_intake = args.intake is not None
     d = load_intake(args.intake) if is_intake else gather(args)
     start = datetime.strptime(d["start"], "%Y-%m-%d").date()
@@ -412,7 +429,7 @@ def main() -> None:
     build_line = run_build_week(start)
     install_hook()
 
-    first = roadmap[0]["problems"][0]
+    first = first_up(roadmap, prior)
     print(f"\n  You're set, {d['name']}. Wrote cse.config.yml, your roadmap, and week 1.")
     print(f"  Hook installed. First up: {first['number']}. {first['title']}.")
     print(f"  {build_line}")

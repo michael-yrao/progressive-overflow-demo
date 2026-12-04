@@ -4,7 +4,7 @@ used to be applied by hand at the weekly build (`weekly-build.md`, `scaffolding.
 The priority order (rank, then a streak tie-break for a clean 🟢 review):
 
     0 Start 🎤 mock interview (checked right after Complexity) · 1 Start 🔴 · 2 Start 🟡
-    · 3 Start 🆕 · 4 Start 🎯 · 5 Start 🟢 not Easy (streak asc) · 6 Start 🟢 Easy
+    · 3 Start 🆕 or 📍 · 4 Start 🎯 · 5 Start 🟢 not Easy (streak asc) · 6 Start 🟢 Easy
     (streak asc) · 7 Start 🎓 · 8 Technique = Complexity (checked first, whatever the
     Start glyph) · 9 anything unclassified (stays in file order)
 
@@ -74,7 +74,7 @@ def priority_key(item: dict, difficulty: str | None) -> tuple[int, int]:
     start = item.get("start")
     if start in _FIXED_RANK_BY_START:
         return (_FIXED_RANK_BY_START[start], 0)
-    if item.get("is_new"):
+    if item.get("is_new") or item.get("is_placement"):
         return (RANK_NEW, 0)
     if item.get("is_probe"):
         return (RANK_PROBE, 0)

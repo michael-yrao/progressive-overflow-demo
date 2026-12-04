@@ -24,10 +24,13 @@ The steps, each a function returning frozen data:
   2 stale_live_files     live files older than the target, moved with `git mv` by archive()
   3 due_rows             tracker rows due by the target Sunday (parse_rows once)
   4 intake_paused        the unproven-overdue backstop
-  5 intake_candidates    new problems from the curriculum, site-runnable first
+  5 intake_candidates    new problems from the curriculum, site-runnable first, skipping prior
+                         solves; placement_candidates picks the 📍 placement reps (prior solves
+                         with no tracker row, one per technique with nothing tracked first)
   6 build_items          each row rendered and priced once, through price_day_items
   7 (sort in build_items) priority_key, then due, then number
-  8 plan_week            seat unproven and new rows first, proven rows after, the rest carried
+  8 plan_week            seat unproven and new rows first, proven rows after, then placement
+                         reps into the room left; the rest carried
   9 render_week          the week file text
  10 finish               reprice_days, sort_day_blocks, write, then the integrity check
 
@@ -36,8 +39,9 @@ block, the Pattern Sense deck, the technique_comfort_audit pull order, primers/p
 spec authoring (replaced by preferring site-runnable problems), the next-week preview, prose
 goals and day labels, and the SD slot.
 
-Tuned numbers (ceiling, max_rows_per_day, intake_per_week, intake_pause_overdue_unproven,
-carry_forward_min_streak, build_lead_hours) are read from cse.config.yml, never copied here.
+Tuned numbers (ceiling, max_rows_per_day, intake_per_week, placement_per_week,
+intake_pause_overdue_unproven, carry_forward_min_streak, build_lead_hours) are read from
+cse.config.yml, never copied here.
 """
 from __future__ import annotations
 
@@ -61,6 +65,7 @@ import effort_budget as eb
 import fold_record
 import fold_schedule
 import links
+import prior_solves
 import schedule_priority
 import session_date
 
@@ -83,8 +88,9 @@ EXIT_REFUSED = 2
 INDEX_SCHEMA_VERSION = 1
 AUTOMATION_KEYS = ("build_lead_hours", "practice_index_url", "prefer_practice_spec")
 NEW_GLYPH = eb.NEW_GLYPH
+PLACEMENT_GLYPH = eb.PLACEMENT_GLYPH
 EMPTY_ROW = "|  |  |  |  |  |"
-TAGS_LINE = "Tags: 🎯 probe · → moved."
+TAGS_LINE = "Tags: 🎯 probe · → moved · 📍 solved before."
 DEFAULT_TIMEZONE = "UTC"
 DEFAULT_DIFFICULTY = "Medium"
 
@@ -275,16 +281,43 @@ def fetch_site_numbers(url: str, opener: Opener,
 
 def intake_candidates(catalog: tuple[dict, ...], rows: tuple[dict, ...] | list[dict],
                       site_numbers: frozenset[int] | None, intake_per_week: int,
-                      is_paused: bool) -> tuple[dict, ...]:
+                      is_paused: bool,
+                      prior: frozenset[int] = frozenset()) -> tuple[dict, ...]:
     """Curriculum-order problems with no dated tracker row, runnable-on-the-site first when
-    `site_numbers` is given, at most `intake_per_week`."""
+    `site_numbers` is given, at most `intake_per_week`. Prior solves are skipped: new intake
+    starts at the learner's frontier."""
     if is_paused:
         return ()
-    tracked = {int(row["num"]) for row in rows}
+    tracked = {int(row["num"]) for row in rows} | prior
     fresh = [entry for entry in catalog if entry["number"] not in tracked]
     if site_numbers is not None:
         fresh.sort(key=lambda entry: entry["number"] not in site_numbers)
     return tuple(fresh[:intake_per_week])
+
+
+def placement_candidates(catalog: tuple[dict, ...], rows: tuple[dict, ...] | list[dict],
+                         prior: frozenset[int], techniques: dict, per_week: int,
+                         is_paused: bool) -> tuple[dict, ...]:
+    """Prior solves still awaiting a placement rep, at most `per_week`: first the earliest
+    pending problem of each technique with no tracked problem, then the rest in catalog
+    order. Paused with intake (the unproven-overdue backstop)."""
+    if is_paused:
+        return ()
+    waiting = prior_solves.pending(prior, catalog, {int(row["num"]) for row in rows})
+
+    def technique_of(number: object) -> str:
+        return techniques.get((str(number), None), "")
+
+    covered = {technique_of(row["num"]) for row in rows} - {""}
+    first_of: dict[str, dict] = {}
+    for entry in waiting:
+        name = technique_of(entry["number"])
+        if name and name not in covered:
+            first_of.setdefault(name, entry)
+    leaders = tuple(first_of.values())
+    leader_numbers = {entry["number"] for entry in leaders}
+    rest = tuple(entry for entry in waiting if entry["number"] not in leader_numbers)
+    return (*leaders, *rest)[:per_week]
 
 
 # ---------------------------------------------------------------- steps 6-7
@@ -331,13 +364,16 @@ def tracked_item(row: dict, inputs: BuildInputs, by_num: dict[str, list[dict]]) 
                     (*key, row["due"], int(row["num"])))
 
 
-def new_item(entry: dict, inputs: BuildInputs, by_num: dict[str, list[dict]]) -> SeatItem:
+def untracked_item(entry: dict, glyph: str, is_priority: bool, inputs: BuildInputs,
+                   by_num: dict[str, list[dict]]) -> SeatItem:
+    """A 🆕 or 📍 row: an untracked problem, billed Blank, no technique tag (it would spoil
+    the learner's recognition call), due on the first day."""
     number = str(entry["number"])
     url = links.SITE_PRACTICE_URL_TEMPLATE.format(number=number)
-    cell = f"{NEW_GLYPH} [{number} {entry['title']}]({url})"
-    line = render_row(cell, NEW_GLYPH, "")
+    cell = f"{glyph} [{number} {entry['title']}]({url})"
+    line = render_row(cell, glyph, "")
     cost, key = priced(inputs, by_num, number, line, entry["difficulty"] or DEFAULT_DIFFICULTY)
-    return SeatItem(number, cell, NEW_GLYPH, "", inputs.first_day, cost, True,
+    return SeatItem(number, cell, glyph, "", inputs.first_day, cost, is_priority,
                     (*key, inputs.first_day.isoformat(), entry["number"]))
 
 
@@ -348,10 +384,13 @@ def rows_by_number(rows: tuple[dict, ...] | list[dict]) -> dict[str, list[dict]]
     return by_num
 
 
-def build_items(inputs: BuildInputs, new_entries: tuple[dict, ...]) -> tuple[SeatItem, ...]:
+def build_items(inputs: BuildInputs, new_entries: tuple[dict, ...],
+                placement_entries: tuple[dict, ...] = ()) -> tuple[SeatItem, ...]:
     by_num = rows_by_number(inputs.rows)
     items = [tracked_item(row, inputs, by_num) for row in inputs.rows]
-    items += [new_item(entry, inputs, by_num) for entry in new_entries]
+    items += [untracked_item(entry, NEW_GLYPH, True, inputs, by_num) for entry in new_entries]
+    items += [untracked_item(entry, PLACEMENT_GLYPH, False, inputs, by_num)
+              for entry in placement_entries]
     return tuple(sorted(items, key=lambda item: item.key))
 
 
@@ -396,16 +435,24 @@ def seat(plan: WeekPlan, item: SeatItem, ctx: PlanContext) -> WeekPlan:
 
 
 def plan_week(ctx: PlanContext) -> WeekPlan:
-    """Unproven and new rows first (forced if need be), then proven rows; leftovers carry."""
+    """Unproven and new rows first (forced if need be), then proven rows, then placement
+    reps into the room left (never forced); leftovers carry."""
     empty = tuple(DayPlan(day, (), 0.0) for day in week_days(ctx.monday, ctx.first_day))
     return seat_all(WeekPlan(empty, (), ()), ctx)
 
 
 def seat_all(plan: WeekPlan, ctx: PlanContext) -> WeekPlan:
-    """`ctx.items` seated onto `plan`: priority items first, then the rest."""
+    """`ctx.items` seated onto `plan`: priority items first, then the other non-placement
+    items, then the placement items. Every non-placement item lands where it would with no
+    placement item in `ctx.items`; a placement item that fits nowhere is carried."""
+    def is_placement(item: SeatItem) -> bool:
+        return item.start == PLACEMENT_GLYPH
+
     for item in (i for i in ctx.items if i.is_priority):
         plan = seat(plan, item, ctx)
-    for item in (i for i in ctx.items if not i.is_priority):
+    for item in (i for i in ctx.items if not i.is_priority and not is_placement(i)):
+        plan = seat(plan, item, ctx)
+    for item in (i for i in ctx.items if is_placement(i)):
         plan = seat(plan, item, ctx)
     return plan
 
@@ -638,6 +685,13 @@ def resolve_target(args: argparse.Namespace, now: dt.datetime, repo: Path,
     return target_week(now, existing, monday_of(start) if start else None, lead, args.early)
 
 
+def load_prior(repo: Path) -> frozenset[int]:
+    try:
+        return prior_solves.load(repo / prior_solves.PRIOR_PATH)
+    except prior_solves.PriorError as exc:
+        raise BuildRefused(f"{prior_solves.PRIOR_PATH}: {exc}") from exc
+
+
 def assemble(monday: dt.date, root_cfg: dict, automation: Automation,
              repo: Path, opener: Opener) -> tuple[BuildInputs, WeekPlan, int]:
     cfg = eb.load_config()
@@ -651,10 +705,14 @@ def assemble(monday: dt.date, root_cfg: dict, automation: Automation,
                          load_techniques(repo / CATALOGUE_PATH, repo / TECHNIQUES_PATH), first_day)
     _, is_paused = eb.unproven_overdue(all_rows, cfg, monday)
     preferred = site_numbers if automation.prefers_spec else None
-    entries = intake_candidates(curriculum.intake_order(), all_rows, preferred,
-                                cfg["intake_per_week"], is_paused)
+    catalog = curriculum.intake_order()
+    prior = load_prior(repo)
+    entries = intake_candidates(catalog, all_rows, preferred, cfg["intake_per_week"],
+                                is_paused, prior)
+    placements = placement_candidates(catalog, all_rows, prior, inputs.techniques,
+                                      cfg["placement_per_week"], is_paused)
     ctx = PlanContext(monday, first_day, cfg["ceiling"], cfg["max_rows_per_day"],
-                      build_items(inputs, entries))
+                      build_items(inputs, entries, placements))
     plan = plan_week(ctx)
     notes = build_notes(is_paused, site_numbers, plan.notes)
     return inputs, replace(plan, notes=notes), len(rows)

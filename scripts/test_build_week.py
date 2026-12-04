@@ -57,20 +57,45 @@ def test_load_automation():
 CATALOG = tuple({"number": n, "title": f"P{n}", "difficulty": "Easy", "folder": "f"}
                 for n in (1, 2, 3, 4, 5))
 
-# (rows' numbers, site numbers, per week, paused) -> picked numbers
+# (rows' numbers, site numbers, per week, paused, prior) -> picked numbers
 INTAKE_CASES = [
-    pytest.param([], None, 2, True, [], id="paused"),
-    pytest.param([], None, 3, False, [1, 2, 3], id="index-unavailable-curriculum-order"),
-    pytest.param([], frozenset({4, 5}), 2, False, [4, 5], id="index-preferred"),
-    pytest.param(["1", "2"], None, 5, False, [3, 4, 5], id="dated-row-excluded"),
-    pytest.param(["99"], None, 1, False, [1], id="cap"),
+    pytest.param([], None, 2, True, frozenset(), [], id="paused"),
+    pytest.param([], None, 3, False, frozenset(), [1, 2, 3], id="index-unavailable-curriculum-order"),
+    pytest.param([], frozenset({4, 5}), 2, False, frozenset(), [4, 5], id="index-preferred"),
+    pytest.param(["1", "2"], None, 5, False, frozenset(), [3, 4, 5], id="dated-row-excluded"),
+    pytest.param(["99"], None, 1, False, frozenset(), [1], id="cap"),
+    pytest.param([], None, 2, False, frozenset({1, 2}), [3, 4], id="prior-excluded"),
 ]
 
 
-@pytest.mark.parametrize(("tracked", "site", "per_week", "paused", "expected"), INTAKE_CASES)
-def test_intake_candidates(tracked, site, per_week, paused, expected):
+@pytest.mark.parametrize(("tracked", "site", "per_week", "paused", "prior", "expected"),
+                         INTAKE_CASES)
+def test_intake_candidates(tracked, site, per_week, paused, prior, expected):
     rows = [{"num": n} for n in tracked]
-    picked = bw.intake_candidates(CATALOG, rows, site, per_week, paused)
+    picked = bw.intake_candidates(CATALOG, rows, site, per_week, paused, prior)
+    assert [entry["number"] for entry in picked] == expected
+
+
+# 1 and 2 share technique A, 3 and 5 share B, 4 is C.
+TECHNIQUES = {("1", None): "A", ("2", None): "A", ("3", None): "B", ("4", None): "C",
+              ("5", None): "B"}
+
+# (tracked numbers, prior, per week, paused) -> placed numbers
+PLACEMENT_CASES = [
+    pytest.param([], frozenset({1, 2, 3, 4, 5}), 5, False, [1, 3, 4, 2, 5],
+                 id="technique-first-then-catalog-order"),
+    pytest.param(["1"], frozenset({2, 3, 4}), 5, False, [3, 4, 2],
+                 id="tracked-technique-skipped-in-first-pass"),
+    pytest.param([], frozenset({1, 2, 3, 4, 5}), 2, False, [1, 3], id="cap"),
+    pytest.param([], frozenset({1, 2, 3}), 4, True, [], id="paused"),
+    pytest.param([], frozenset({3, 99}), 4, False, [3], id="prior-not-in-catalog-never-placed"),
+]
+
+
+@pytest.mark.parametrize(("tracked", "prior", "per_week", "paused", "expected"), PLACEMENT_CASES)
+def test_placement_candidates(tracked, prior, per_week, paused, expected):
+    rows = [{"num": n} for n in tracked]
+    picked = bw.placement_candidates(CATALOG, rows, prior, TECHNIQUES, per_week, paused)
     assert [entry["number"] for entry in picked] == expected
 
 
@@ -80,6 +105,12 @@ MONDAY = D(2026, 10, 26)
 def _item(number: int, due_offset: int = 0, cost: float = 1.0, is_priority: bool = False):
     due = MONDAY + dt.timedelta(days=due_offset)
     return bw.SeatItem(str(number), f"[{number}]", "🟢", "", due, cost, is_priority, (number,))
+
+
+def _placement(number: int, due_offset: int = 0, cost: float = 1.0):
+    due = MONDAY + dt.timedelta(days=due_offset)
+    return bw.SeatItem(str(number), f"[{number}]", bw.PLACEMENT_GLYPH, "", due, cost, False,
+                       (number,))
 
 
 def _plan(items, first_offset=0, ceiling=8.0, max_rows=8):
@@ -109,6 +140,8 @@ PLAN_WEEK_CASES = [
                  id="forced-over-cap"),
     pytest.param([_item(n, SATURDAY) for n in (1, 2, 3)], {"max_rows": 1},
                  {"Sat": ["1"], "Sun": ["2"]}, ["3"], (), None, id="carry-overflow"),
+    pytest.param([_placement(1), _item(2)], {"first_offset": 6, "max_rows": 1},
+                 {"Sun": ["2"]}, ["1"], (), None, id="placement-carried-on-full-day"),
     pytest.param([_item(1)], {"first_offset": WEDNESDAY},
                  {"Wed": ["1"]}, [], (), [2, 3, 4, 5, 6], id="late-start"),
     pytest.param([_item(1, THURSDAY)], {}, {"Thu": ["1"]}, [], (), None, id="not-early"),
