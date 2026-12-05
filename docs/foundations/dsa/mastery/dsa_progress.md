@@ -36,19 +36,16 @@ Notes for the coach / future agents:
 - Replace the example row below with your own once you log your first problem.
 -->
 
-> **56+3** problems &nbsp;·&nbsp; **216+3** reps
+> **56+3** problems &nbsp;·&nbsp; **219+3** reps
 
 | | 🏆 Retired | 🎓 Graduated | 🟢 Clean | 🟡 Shaky | 🔴 Blank |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| **Solutions** | 2 | 12 | 38 | 6 | 0 |
+| **Solutions** | 2 | 14 | 36 | 6 | 0 |
 
 | Difficulty | Problem | Comfort | Streak | Next Review Date | Latest Rep Date | Rep Dates |
 |---|---|---|---|---|---|---|
-| Easy | [283. Move Zeroes](https://leetcode.com/problems/move-zeroes/) | 🟢 | 2 | 2026-11-30 | 2026-10-01 | 2026-08-08, 2026-08-19, 2026-09-01, 2026-10-01 |
 | Medium | [19. Remove Nth Node From End of List](https://leetcode.com/problems/remove-nth-node-from-end-of-list/) | 🟡 | 0 | 2026-12-01 | 2026-11-21 | 2026-11-21 |
 | Medium | [33. Search in Rotated Sorted Array](https://leetcode.com/problems/search-in-rotated-sorted-array/) | 🟡 | 0 | 2026-12-01 | 2026-11-21 | 2026-09-29, 2026-10-10, 2026-10-22, 2026-11-21 |
-| Easy | [104. Maximum Depth of Binary Tree](https://leetcode.com/problems/maximum-depth-of-binary-tree/) | 🟡 | 0 | 2026-12-04 | 2026-11-24 | 2026-11-24 |
-| Medium | [875. Koko Eating Bananas](https://leetcode.com/problems/koko-eating-bananas/) | 🟢 | 2 | 2026-12-04 | 2026-10-05 | 2026-08-04, 2026-08-11, 2026-08-21, 2026-09-05, 2026-10-05 |
 | Medium | [167. Two Sum II](https://leetcode.com/problems/two-sum-ii/) | 🟢 | 1 | 2026-12-05 | 2026-11-05 | 2026-07-28, 2026-08-30, 2026-09-12, 2026-10-13, 2026-10-28, 2026-11-05 |
 | Medium | [994. Rotting Oranges](https://leetcode.com/problems/rotting-oranges/) | 🟢 | 1 | 2026-12-05 | 2026-11-05 | 2026-08-09, 2026-09-10, 2026-09-20, 2026-10-24, 2026-11-05 |
 | Medium | [155. Min Stack](https://leetcode.com/problems/min-stack/) | 🟢 | 1 | 2026-12-06 | 2026-11-06 | 2026-07-23, 2026-08-22, 2026-10-21, 2026-11-06 |
@@ -60,6 +57,7 @@ Notes for the coach / future agents:
 | Hard | [42. Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/) | 🟡 | 0 | 2026-12-11 | 2026-12-01 | 2026-11-25, 2026-12-01 |
 | Easy | [125. Valid Palindrome](https://leetcode.com/problems/valid-palindrome/) | 🟡 | 0 | 2026-12-11 | 2026-12-01 | 2026-09-02, 2026-10-02, 2026-10-12, 2026-10-22, 2026-11-07, 2026-11-17, 2026-11-29, 2026-12-01 |
 | Easy | [704. Binary Search](https://leetcode.com/problems/binary-search/) | 🟢 | 1 | 2026-12-11 | 2026-11-11 | 2026-07-26, 2026-08-26, 2026-11-01, 2026-11-11 |
+| Easy | [104. Maximum Depth of Binary Tree](https://leetcode.com/problems/maximum-depth-of-binary-tree/) | 🟡 | 0 | 2026-12-14 | 2026-12-04 | 2026-11-24, 2026-12-04 |
 | Easy | [21. Merge Two Sorted Lists](https://leetcode.com/problems/merge-two-sorted-lists/) | 🟢 | 2 | 2026-12-16 | 2026-10-17 | 2026-09-17, 2026-10-17 |
 | Medium | [75. Sort Colors](https://leetcode.com/problems/sort-colors/) | 🟢 | 2 | 2026-12-18 | 2026-10-19 | 2026-09-19, 2026-10-19 |
 | Medium | [739. Daily Temperatures](https://leetcode.com/problems/daily-temperatures/) | 🟢 | 1 | 2026-12-18 | 2026-11-18 | 2026-08-03, 2026-09-02, 2026-11-08, 2026-11-18 |
@@ -100,6 +98,8 @@ Notes for the coach / future agents:
 | Medium | [134. Gas Station](https://leetcode.com/problems/gas-station/) | 🎓 | 3 | 2027-05-11 | 2026-11-12 | 2026-08-10, 2026-09-11, 2026-11-12 |
 | Medium | [417. Pacific Atlantic Water Flow](https://leetcode.com/problems/pacific-atlantic-water-flow/) | 🎓 | 3 | 2027-05-11 | 2026-11-12 | 2026-08-01, 2026-08-14, 2026-09-13, 2026-11-12 |
 | Medium | [648. Replace Words](https://leetcode.com/problems/replace-words/) | 🎓 | 3 | 2027-05-27 | 2026-11-28 | 2026-08-07, 2026-08-18, 2026-08-28, 2026-09-27, 2026-11-28 |
+| Easy | [283. Move Zeroes](https://leetcode.com/problems/move-zeroes/) | 🎓 | 3 | 2027-06-02 | 2026-12-04 | 2026-08-08, 2026-08-19, 2026-09-01, 2026-10-01, 2026-12-04 |
+| Medium | [875. Koko Eating Bananas](https://leetcode.com/problems/koko-eating-bananas/) | 🎓 | 3 | 2027-06-02 | 2026-12-04 | 2026-08-04, 2026-08-11, 2026-08-21, 2026-09-05, 2026-10-05, 2026-12-04 |
 
 ## Knowledge Expansion Queue
 
@@ -107,5 +107,5 @@ Problems for algorithmic depth — not part of the spaced-repetition stats. Thes
 
 ## 🏆 Retired
 
-- 56. Merge Intervals — retired 2026-05-31
-- 347. Top K Frequent Elements — retired 2026-07-04
+- 56. Merge Intervals — retired 2026-06-01
+- 347. Top K Frequent Elements — retired 2026-07-05
