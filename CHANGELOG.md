@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.16.1 — 2026-12-07
+
+- The demo-build test skips itself in a repo whose tracker is not the blank template, so a
+  synced learner repo no longer fails CI on it. The demo still builds only from the template.
+
 ## v0.16.0 — 2026-12-03
 
 - The fold grades a site rep's stated complexity against the grader's bound or the written
