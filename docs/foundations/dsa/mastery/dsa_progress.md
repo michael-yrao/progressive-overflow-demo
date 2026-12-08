@@ -36,15 +36,14 @@ Notes for the coach / future agents:
 - Replace the example row below with your own once you log your first problem.
 -->
 
-> **56+3** problems &nbsp;·&nbsp; **211+3** reps
+> **56+3** problems &nbsp;·&nbsp; **212+3** reps
 
 | | 🏆 Retired | 🎓 Graduated | 🟢 Clean | 🟡 Shaky | 🔴 Blank |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| **Solutions** | 2 | 12 | 35 | 4 | 5 |
+| **Solutions** | 2 | 12 | 36 | 4 | 4 |
 
 | Difficulty | Problem | Comfort | Streak | Next Review Date | Latest Rep Date | Rep Dates |
 |---|---|---|---|---|---|---|
-| Medium | [323. Number of Connected Components in an Undirected Graph](https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/) | 🔴 | 0 | 2026-12-03 | 2026-12-01 | 2026-10-13, 2026-10-23, 2026-11-25, 2026-12-01 |
 | Hard | [42. Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/) | 🔴 | 0 | 2026-12-04 | 2026-12-02 | 2026-12-02 |
 | Medium | [238. Product of Array Except Self](https://leetcode.com/problems/product-of-array-except-self/) | 🔴 | 0 | 2026-12-04 | 2026-12-02 | 2026-07-28, 2026-08-29, 2026-09-01, 2026-10-03, 2026-12-02 |
 | Hard | [124. Binary Tree Maximum Path Sum](https://leetcode.com/problems/binary-tree-maximum-path-sum/) | 🔴 | 0 | 2026-12-06 | 2026-12-04 | 2026-08-11, 2026-08-23, 2026-09-04, 2026-10-04, 2026-12-04 |
@@ -77,6 +76,7 @@ Notes for the coach / future agents:
 | Medium | [133. Clone Graph](https://leetcode.com/problems/clone-graph/) | 🟢 | 2 | 2027-01-04 | 2026-11-05 | 2026-10-01, 2026-10-05, 2026-11-05 |
 | Medium | [146. LRU Cache](https://leetcode.com/problems/lru-cache/) | 🟢 | 2 | 2027-01-05 | 2026-11-06 | 2026-08-06, 2026-09-05, 2026-09-16, 2026-09-26, 2026-10-01, 2026-11-06 |
 | Medium | [74. Search a 2D Matrix](https://leetcode.com/problems/search-a-2d-matrix/) | 🟢 | 2 | 2027-01-06 | 2026-11-07 | 2026-10-02, 2026-11-07 |
+| Medium | [323. Number of Connected Components in an Undirected Graph](https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/) | 🟢 | 1 | 2027-01-06 | 2026-12-07 | 2026-10-13, 2026-10-23, 2026-11-25, 2026-12-01, 2026-12-07 |
 | Medium | [1011. Capacity To Ship Packages Within D Days](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/) | 🟢 | 2 | 2027-01-06 | 2026-11-07 | 2026-10-05, 2026-11-07 |
 | Hard | [332. Reconstruct Itinerary](https://leetcode.com/problems/reconstruct-itinerary/) | 🟢 | 2 | 2027-01-09 | 2026-11-10 | 2026-09-25, 2026-10-06, 2026-11-10 |
 | Medium | [55. Jump Game](https://leetcode.com/problems/jump-game/) | 🟢 | 2 | 2027-01-10 | 2026-11-11 | 2026-10-07, 2026-11-11 |
@@ -107,5 +107,5 @@ Problems for algorithmic depth — not part of the spaced-repetition stats. Thes
 
 ## 🏆 Retired
 
-- 56. Merge Intervals — retired 2026-06-03
-- 347. Top K Frequent Elements — retired 2026-07-07
+- 56. Merge Intervals — retired 2026-06-04
+- 347. Top K Frequent Elements — retired 2026-07-08
