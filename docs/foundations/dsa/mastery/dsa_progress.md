@@ -36,15 +36,14 @@ Notes for the coach / future agents:
 - Replace the example row below with your own once you log your first problem.
 -->
 
-> **56+3** problems &nbsp;·&nbsp; **214+3** reps
+> **56+3** problems &nbsp;·&nbsp; **215+3** reps
 
 | | 🏆 Retired | 🎓 Graduated | 🟢 Clean | 🟡 Shaky | 🔴 Blank |
 |:---|:---:|:---:|:---:|:---:|:---:|
-| **Solutions** | 2 | 12 | 36 | 6 | 2 |
+| **Solutions** | 2 | 12 | 37 | 6 | 1 |
 
 | Difficulty | Problem | Comfort | Streak | Next Review Date | Latest Rep Date | Rep Dates |
 |---|---|---|---|---|---|---|
-| Medium | [238. Product of Array Except Self](https://leetcode.com/problems/product-of-array-except-self/) | 🔴 | 0 | 2026-12-11 | 2026-12-09 | 2026-08-04, 2026-09-05, 2026-09-08, 2026-10-10, 2026-12-09 |
 | Hard | [124. Binary Tree Maximum Path Sum](https://leetcode.com/problems/binary-tree-maximum-path-sum/) | 🔴 | 0 | 2026-12-13 | 2026-12-11 | 2026-08-18, 2026-08-30, 2026-09-11, 2026-10-11, 2026-12-11 |
 | Easy | [283. Move Zeroes](https://leetcode.com/problems/move-zeroes/) | 🟢 | 2 | 2026-12-14 | 2026-10-15 | 2026-08-22, 2026-09-02, 2026-09-15, 2026-10-15 |
 | Medium | [19. Remove Nth Node From End of List](https://leetcode.com/problems/remove-nth-node-from-end-of-list/) | 🟡 | 0 | 2026-12-15 | 2026-12-05 | 2026-12-05 |
@@ -78,6 +77,7 @@ Notes for the coach / future agents:
 | Medium | [74. Search a 2D Matrix](https://leetcode.com/problems/search-a-2d-matrix/) | 🟢 | 2 | 2027-01-13 | 2026-11-14 | 2026-10-09, 2026-11-14 |
 | Medium | [323. Number of Connected Components in an Undirected Graph](https://leetcode.com/problems/number-of-connected-components-in-an-undirected-graph/) | 🟢 | 1 | 2027-01-13 | 2026-12-14 | 2026-10-20, 2026-10-30, 2026-12-02, 2026-12-08, 2026-12-14 |
 | Medium | [1011. Capacity To Ship Packages Within D Days](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/) | 🟢 | 2 | 2027-01-13 | 2026-11-14 | 2026-10-12, 2026-11-14 |
+| Medium | [238. Product of Array Except Self](https://leetcode.com/problems/product-of-array-except-self/) | 🟢 | 1 | 2027-01-15 | 2026-12-16 | 2026-08-04, 2026-09-05, 2026-09-08, 2026-10-10, 2026-12-09, 2026-12-16 |
 | Hard | [332. Reconstruct Itinerary](https://leetcode.com/problems/reconstruct-itinerary/) | 🟢 | 2 | 2027-01-16 | 2026-11-17 | 2026-10-02, 2026-10-13, 2026-11-17 |
 | Medium | [55. Jump Game](https://leetcode.com/problems/jump-game/) | 🟢 | 2 | 2027-01-17 | 2026-11-18 | 2026-10-14, 2026-11-18 |
 | Medium | [424. Longest Repeating Character Replacement](https://leetcode.com/problems/longest-repeating-character-replacement/) | 🟢 | 2 | 2027-01-17 | 2026-11-18 | 2026-10-18, 2026-11-18 |
@@ -107,5 +107,5 @@ Problems for algorithmic depth — not part of the spaced-repetition stats. Thes
 
 ## 🏆 Retired
 
-- 56. Merge Intervals — retired 2026-06-12
-- 347. Top K Frequent Elements — retired 2026-07-16
+- 56. Merge Intervals — retired 2026-06-13
+- 347. Top K Frequent Elements — retired 2026-07-17
