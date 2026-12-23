@@ -61,6 +61,9 @@ import json_out
 # than re-deriving the same regexes (DRY, and it keeps the two in lockstep).
 import effort_budget as eb
 
+# The fold's own tracker-row pick and ladder, so the gaps shown match what a rep seats.
+import fold_record
+
 # Session date rule (session_date.py): config-zone local date, minus a day before the
 # rollover hour. main() resolves "today" through it, never dt.date.today().
 import session_date
@@ -1644,6 +1647,34 @@ def week_facts(history_weeks: list[dict]) -> dict:
             "weeks": history_weeks[-SUMMARY_RECENT_WEEKS:]}
 
 
+def _item_next_gaps(item: dict, date: str, tracker_text: str, holds: dict,
+                    graduate_at: int) -> dict[str, int] | None:
+    """The gaps for one schedule item; None for a done, unnumbered or still-held one."""
+    if item["done"] or item["lcNumber"] is None:
+        return None
+    index = fold_record.choose_tracker_row(tracker_text, str(item["lcNumber"]), item["title"], date)
+    if index is None:
+        return fold_record.next_gaps(fold_record.UNSEEN_COMFORT, fold_record.UNSEEN_STREAK,
+                                     graduate_at)
+    match = update_review_dates.ROW_RE.match(tracker_text.split("\n")[index])
+    if holds.get(match["problem"].strip(), "") > date:
+        return None
+    return fold_record.next_gaps(match["comfort"], int(match["streak"]), graduate_at)
+
+
+def with_next_gaps(weeks: list[dict], tracker_text: str, holds: dict,
+                   graduate_at: int) -> list[dict]:
+    """New week/day/item dicts with `nextGaps` on every item that has one; input not mutated."""
+    def annotated(item: dict, date: str) -> dict:
+        gaps = _item_next_gaps(item, date, tracker_text, holds, graduate_at)
+        return item if gaps is None else {**item, "nextGaps": gaps}
+
+    def day_with_gaps(day: dict) -> dict:
+        return {**day, "items": [annotated(item, day["date"]) for item in day["items"]]}
+
+    return [{**week, "days": [day_with_gaps(day) for day in week["days"]]} for week in weeks]
+
+
 def prior_counts(rows: list[dict], warnings: list[str]) -> dict | None:
     """`{"listed": P, "pending": Q}` for prior.yml, or None when nothing is listed. Fail-soft
     like load_technique_entries(): a missing PyYAML or a malformed file is one warning."""
@@ -1724,6 +1755,10 @@ def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
                                    waiting_room, warnings, catalog=roadmap,
                                    problems=problems, has_tracker_rows=bool(rows))
 
+    facts = week_facts(parse_schedule_history(urls, files))
+    recent_weeks = with_next_gaps(facts["weeks"], TRACKER.read_text(encoding="utf-8"), holds,
+                                  update_review_dates.CONFIG["graduate_at_streak"])
+
     stats = {
         "schemaVersion": SCHEMA_VERSION,
         "generatedAt": today.isoformat(),
@@ -1744,7 +1779,8 @@ def build_payload(today: dt.date | None = None) -> tuple[dict, list[str]]:
         "effortCeiling": float(effort_cfg["ceiling"]),
         "effortFloor": float(effort_cfg["floor_min"]),
         "probes": probes,
-        **week_facts(parse_schedule_history(urls, files)),
+        **facts,
+        "weeks": recent_weeks,
         "sessionRolloverHour": session_date.rollover_hour(),
         "onScheduleTarget": float(cfg["on_schedule_target"]),
     }

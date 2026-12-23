@@ -27,6 +27,8 @@ GRADUATED_COMFORTS = (urd.COMFORT_GRADUATED, urd.COMFORT_RETIRED)
 UNSTREAKED_START = {urd.COMFORT_SHAKY, urd.COMFORT_BLANK, urd.COMFORT_GRADUATED}
 UNSEEN_COMFORT = urd.COMFORT_BLANK
 UNSEEN_STREAK = 0
+RATINGS = ("clean", "shaky", "blank")
+GAP_BASE_ISO = "2000-01-01"  # any date: the ladder adds a fixed day count to it
 DEFAULT_DIFFICULTY = "Medium"
 TABLE_SEPARATOR_PREFIX = "|---"
 UNRATED_NEEDS_ROW = "marked complete but carries no rating"
@@ -162,6 +164,18 @@ def ladder_due(comfort: str, streak: int, iso: str) -> str:
     """The ISO date the ladder puts the next review on after a rep on `iso`."""
     return urd.format_date(urd.compute_next_review_date(
         comfort, dt.datetime.strptime(iso, "%Y-%m-%d"), streak))
+
+
+def next_gaps(comfort: str, streak: int, graduate_at: int) -> dict[str, int]:
+    """Days from a rep to the next review that each rating would seat, on the fold's own ladder."""
+    base = dt.date.fromisoformat(GAP_BASE_ISO)
+
+    def gap(rating: str) -> int:
+        new_comfort, new_streak = next_state(comfort, streak, rating, graduate_at)
+        due = ladder_due(new_comfort, new_streak, GAP_BASE_ISO)
+        return (dt.date.fromisoformat(due) - base).days
+
+    return {rating: gap(rating) for rating in RATINGS}
 
 
 def new_row(rep: RepInput, config: dict, holds: dict) -> tuple[str, Outcome]:

@@ -28,6 +28,7 @@ import contract_schema
 import effort_budget as eb
 import gamify
 import links
+import update_review_dates
 
 MASTERY_DIR = "docs/foundations/dsa/mastery"
 PROBES_FILE = "dsa/probes/README.md"
@@ -122,6 +123,43 @@ class WeekFactsTests(unittest.TestCase):
             written = gamify.build_schedule_history(dt.date(2026, 9, 20))
         self.assertEqual(gamify.week_facts(history)["weekStarts"],
                          [w["weekOf"] for w in written["weeks"]])
+
+
+class WithNextGapsTests(unittest.TestCase):
+    """with_next_gaps(weeks, tracker_text, holds, graduate_at): pure, no file IO."""
+
+    def test_with_next_gaps(self):
+        def tracker_row(title, comfort, streak):
+            return update_review_dates.build_row({
+                "difficulty": "Hard", "problem": title, "url": "https://lc/x", "comfort": comfort,
+                "streak": streak, "next_review": "2026-11-01", "latest_attempt_date": "2026-10-01",
+                "attempts": "2026-10-01"})
+
+        tracker = "\n".join([
+            tracker_row("1. Two Sum", "🟢", 1),
+            tracker_row("2. Held", "🟢", 1),
+            tracker_row("3. Expired Hold", "🟢", 1),
+            tracker_row("332. Reconstruct Itinerary (min-heap ordering)", "🟡", 0),
+            tracker_row("332. Reconstruct Itinerary (pre-sorted adjacency)", "🟢", 2),
+        ])
+        cases = [
+            ("tracker row", 1, "1. Two Sum", False, {"clean": 60, "shaky": 10, "blank": 2}),
+            ("no tracker row", 9, "9. Unseen", False, {"clean": 10, "shaky": 10, "blank": 2}),
+            ("done", 1, "1. Two Sum", True, None),
+            ("held", 2, "2. Held", False, None),
+            ("expired hold", 3, "3. Expired Hold", False, {"clean": 60, "shaky": 10, "blank": 2}),
+            ("unnumbered", None, "Mock", False, None),
+            ("variant named by the title", 332, "332. Reconstruct Itinerary (pre-sorted adjacency)",
+             False, {"clean": 180, "shaky": 10, "blank": 2}),
+        ]
+        for label, number, title, done, expected in cases:
+            with self.subTest(label):
+                item = {"lcNumber": number, "title": title, "done": done}
+                weeks = [{"weekOf": "2026-10-19", "days": [{"date": "2026-10-19", "items": [item]}]}]
+                original = copy.deepcopy(weeks)
+                result = gamify.with_next_gaps(weeks, tracker, {"2. Held": "2026-12-01", "3. Expired Hold": "2026-10-19"}, 3)
+                self.assertEqual(result[0]["days"][0]["items"][0].get("nextGaps"), expected)
+                self.assertEqual(weeks, original)
 
 
 class PipelineTests(unittest.TestCase):

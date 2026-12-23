@@ -161,6 +161,20 @@ class FoldRecordTests(unittest.TestCase):
                                                       "🟢 s1", "Hierholzer")
                 self.assertEqual(result, expected)
 
+    def test_next_gaps(self):
+        cases = [
+            ("🔴", 0, (10, 10, 2)),
+            ("🟡", 0, (30, 10, 2)),
+            ("🟢", 0, (30, 10, 2)),
+            ("🟢", 1, (60, 10, 2)),
+            ("🟢", 2, (180, 10, 2)),
+            ("🎓", 3, (180, 10, 2)),
+        ]
+        for comfort, streak, (clean, shaky, blank) in cases:
+            with self.subTest(comfort=comfort, streak=streak):
+                self.assertEqual(fold_record.next_gaps(comfort, streak, CONFIG["graduate_at_streak"]),
+                                 {"clean": clean, "shaky": shaky, "blank": blank})
+
     def test_queue_complexity(self):
         text = ("intro\n## ⏳ End-of-week complexity cleanup queue (added)\nprose\n"
                 "| Problem | Missed bound | Queued | Cleared |\n|---|---|---|---|\n| a | b | c | d |\n- bullet\n")

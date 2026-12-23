@@ -376,7 +376,18 @@
         "nextReview": { "type": ["string", "null"], "format": "date", "description": "The row's Next-review date (col Next) iff that cell is, once stripped, nothing but an ISO date; null for a free-form or blank Next cell." },
         "file": { "type": ["string", "null"], "description": "Repo-relative POSIX path of the learner's own solution file for this number (links.solution_files(), keyed by lcNumber; a twin takes the first sorted path); null when no file exists under the configured source roots. A PATH, never code — progress.json stays code-free; the site turns it into a blob/<branch>/<path> link. Null when the row has no lcNumber." },
         "deferredTo": { "type": ["string", "null"], "format": "date", "description": "ISO date the row was moved to when it was not done on its planned day: the Next cell of a row that is not struck. null otherwise." },
-        "pulledIn": { "type": "boolean", "description": "True for the destination copy of a row pulled to an earlier day: a leading `←` with no deferredTo. False for the origin row (it carries deferredTo), a `→` row and every other row." }
+        "pulledIn": { "type": "boolean", "description": "True for the destination copy of a row pulled to an earlier day: a leading `←` with no deferredTo. False for the origin row (it carries deferredTo), a `→` row and every other row." },
+        "nextGaps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["clean", "shaky", "blank"],
+          "description": "Days from a rep on this row to the review each rating would seat (fold_record.next_gaps), present only on undone numbered rows with no hold still in force, on the summary's recent weeks.",
+          "properties": {
+            "clean": { "type": "integer", "minimum": 0 },
+            "shaky": { "type": "integer", "minimum": 0 },
+            "blank": { "type": "integer", "minimum": 0 }
+          }
+        }
       }
     },
     "problem": {
