@@ -114,7 +114,7 @@ Every declared technique gets a row, started or not — a not-started row's Gaps
 | Intervals: Merge & Insert (sort by start) | intervals | core | 2 (2+0) | 0 (—) | — | ❌ | **Merge overlapping (sort by start) ×0** · **Insert into sorted (3-phase sweep) ×0** · **Stab / shrink-the-overlap (min end) ×0** | *not started* |
 | Sweep Line / Max Concurrent | intervals | core | 1 (1+0) | 0 (—) | — | ❌ | **Min-heap of ends ×0** · **Event sweep (+1/-1) ×0** | *not started* |
 | Deep Copy via Hash Map | linked_list | core | 1 (1+0) | 0 (—) | — | ❌ | — | *not started* |
-| Dummy Node | linked_list | core | 3 (2+1) | 3 (2, 19, 21) | 🎓 | ✅ | — | — |
+| Dummy Node | linked_list | core | 2 (2+0) | 3 (2, 19, 21) | 🎓 | ✅ | — | — |
 | Floyd's Cycle / Midpoint | linked_list | core | 1 (1+0) | 1 (143) | 🟢 | ✅ | — | — |
 | HashMap + Doubly Linked List (LRU) | linked_list | core | 1 (1+0) | 1 (146) | 🟢 | ✅ | — | — |
 | Linked List Arithmetic | linked_list | core | 1 (1+0) | 1 (2) | 🎓 | ✅ | — | — |
